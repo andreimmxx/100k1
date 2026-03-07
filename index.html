@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>100 к 1 — игра как на ТВ</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <h1>100 к 1</h1>
+        <p class="subtitle">Игра по правилам телеверсии</p>
+      </header>
+
+      <section class="scoreboard">
+        <article class="team team-a" aria-live="polite">
+          <h2>Команда А</h2>
+          <p class="round-points">Раунд: <strong id="team-a-round">0</strong></p>
+          <p class="total-points">Итого: <strong id="team-a-total">0</strong></p>
+        </article>
+
+        <article class="center-status" aria-live="polite">
+          <p>Этап: <strong id="round-number">1</strong> / <span id="round-total">4</span></p>
+          <p>Цена ответа: <strong id="round-multiplier">×1</strong></p>
+          <p>Промахи: <strong id="strike-count">0</strong> / 3</p>
+          <p>Ход: <strong id="active-team">Команда А</strong></p>
+        </article>
+
+        <article class="team team-b" aria-live="polite">
+          <h2>Команда Б</h2>
+          <p class="round-points">Раунд: <strong id="team-b-round">0</strong></p>
+          <p class="total-points">Итого: <strong id="team-b-total">0</strong></p>
+        </article>
+      </section>
+
+      <section class="board" aria-live="polite">
+        <h2 id="question-text">Вопрос появится после старта игры</h2>
+        <ol id="answers-list"></ol>
+      </section>
+
+      <section class="controls">
+        <div class="input-group">
+          <label for="answer-input">Ответ команды:</label>
+          <input id="answer-input" type="text" autocomplete="off" placeholder="Введите ответ" />
+        </div>
+        <div class="buttons">
+          <button id="start-btn">Старт игры</button>
+          <button id="submit-btn" disabled>Засчитать ответ</button>
+          <button id="strike-btn" disabled>Промах</button>
+          <button id="pass-btn" disabled>Переигровка (пас)</button>
+          <button id="steal-btn" disabled>Ответ на перехват</button>
+          <button id="next-round-btn" disabled>Следующий этап</button>
+          <button id="reset-btn">Новая игра</button>
+        </div>
+      </section>
+
+      <section class="big-game" id="big-game" hidden>
+        <h2>Большая игра</h2>
+        <p id="big-game-team"></p>
+        <p id="big-game-question">Нажмите «Начать большую игру»</p>
+        <div class="input-group">
+          <label for="big-game-input">Ответ:</label>
+          <input id="big-game-input" type="text" autocomplete="off" placeholder="Введите ответ" />
+        </div>
+        <div class="buttons">
+          <button id="big-game-start-btn">Начать большую игру</button>
+          <button id="big-game-submit-btn" disabled>Ответить</button>
+        </div>
+        <p>Очки большой игры: <strong id="big-game-score">0</strong> / 200</p>
+      </section>
+
+      <section class="rules">
+        <h2>Правила (как в ТВ-версии)</h2>
+        <ul>
+          <li>Этапы: обычный, двойной, тройной и «Игра наоборот».</li>
+          <li>В «Игре наоборот» чем менее популярный ответ, тем больше очков.</li>
+          <li>После 3 промахов право ответа переходит сопернику (перехват).</li>
+          <li>После основных этапов команда-победитель играет «Большую игру» на 200 очков.</li>
+        </ul>
+      </section>
+
+      <section class="log" aria-live="polite">
+        <h2>Игровой журнал</h2>
+        <ul id="log-list"></ul>
+      </section>
+    </main>
+
+    <script src="script.js"></script>
+  </body>
+</html>
