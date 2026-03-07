@@ -1,0 +1,266 @@
+:root {
+  color-scheme: dark;
+  --bg: #070b16;
+  --bg-2: #101a33;
+  --panel: #14213d;
+  --panel-2: #1f2f52;
+  --stroke: #3f578c;
+  --accent: #ffb703;
+  --accent-2: #fb8500;
+  --text: #ecf2ff;
+  --muted: #b8c8ea;
+  --danger: #ff6b6b;
+  --ok: #86efac;
+  --shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(1200px 800px at 10% -10%, #2b3f6c 0%, transparent 55%),
+    radial-gradient(1000px 600px at 100% 0%, #182a52 0%, transparent 55%),
+    linear-gradient(180deg, var(--bg-2), var(--bg));
+}
+
+.app {
+  width: min(1120px, 95vw);
+  margin: 24px auto 36px;
+  display: grid;
+  gap: 18px;
+}
+
+.topbar,
+.scoreboard,
+.board,
+.controls,
+.rules,
+.log,
+.big-game {
+  background: linear-gradient(180deg, var(--panel), var(--panel-2));
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+}
+
+h1 {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.subtitle {
+  color: var(--muted);
+}
+
+.scoreboard {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  gap: 16px;
+}
+
+.team,
+.center-status {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.team h2 {
+  margin-bottom: 10px;
+}
+
+.team strong,
+.center-status strong {
+  color: var(--accent);
+}
+
+.center-status {
+  text-align: center;
+  display: grid;
+  gap: 7px;
+}
+
+.board h2 {
+  margin-bottom: 14px;
+  line-height: 1.35;
+}
+
+#answers-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answer-card {
+  border: 1px solid #4f679a;
+  border-radius: 12px;
+  min-height: 56px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #0f182c;
+}
+
+.answer-card.hidden .text,
+.answer-card.hidden .points {
+  opacity: 0;
+}
+
+.answer-card .slot {
+  color: var(--muted);
+  font-weight: 700;
+  width: 24px;
+  text-align: center;
+}
+
+.answer-card .text {
+  font-weight: 600;
+}
+
+.answer-card .points {
+  min-width: 36px;
+  text-align: right;
+  color: #ffd37a;
+  font-weight: 700;
+}
+
+.answer-card.revealed {
+  border-color: var(--accent);
+  background: linear-gradient(90deg, #213355, #243a60);
+}
+
+.controls,
+.big-game {
+  display: grid;
+  gap: 14px;
+}
+
+.input-group {
+  display: grid;
+  gap: 8px;
+}
+
+label {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+input {
+  border: 1px solid #6077ad;
+  border-radius: 10px;
+  background: #0f1728;
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 16px;
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 183, 3, 0.2);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+button {
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  background: #2f4777;
+  color: var(--text);
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+button:hover:not(:disabled) {
+  background: #3b5a94;
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#start-btn,
+#next-round-btn,
+#big-game-start-btn {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  color: #201500;
+}
+
+#strike-btn {
+  background: #7d2933;
+}
+
+.big-game {
+  border-color: #9f7a2d;
+  background: linear-gradient(180deg, #2a2142, #1f203b);
+}
+
+.big-game h2 {
+  color: #ffd37a;
+}
+
+.rules ul,
+.log ul {
+  margin: 10px 0 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+.log-entry.success {
+  color: var(--ok);
+}
+
+.log-entry.error {
+  color: var(--danger);
+}
+
+@media (max-width: 920px) {
+  .scoreboard {
+    grid-template-columns: 1fr;
+  }
+
+  #answers-list {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar {
+    flex-direction: column;
+    align-items: start;
+    gap: 6px;
+  }
+}
