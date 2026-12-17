@@ -154,6 +154,40 @@ h1 {
   background: linear-gradient(90deg, #213355, #243a60);
 }
 
+.host-board {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px dashed #7183aa;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.host-board summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.host-board > p {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+#host-answers-list {
+  display: grid;
+  gap: 7px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.host-answer-button {
+  width: 100%;
+  text-align: left;
+  background: #243659;
+}
+
 .controls,
 .big-game {
   display: grid;
