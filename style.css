@@ -188,6 +188,16 @@ h1 {
   background: #243659;
 }
 
+.host-answer-button.hidden {
+  color: var(--muted);
+  letter-spacing: 0.12em;
+}
+
+.host-answer-button.revealed {
+  color: #ffd37a;
+  background: linear-gradient(90deg, #213355, #243a60);
+}
+
 .controls,
 .big-game {
   display: grid;
