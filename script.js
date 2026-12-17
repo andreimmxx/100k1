@@ -52,8 +52,9 @@ const state = {
   totals: { A: 0, B: 0 },
   roundScores: { A: 0, B: 0 },
   revealedIndices: new Set(),
-  bigGame: { active: false, team: null, questionIndex: 0, score: 0 },
-  superGame: { active: false, questionIndex: 0, score: 0, secondsLeft: 20, timerId: null }
+  reverseAnswered: { A: false, B: false },
+  bigGame: { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), secondsLeft: 25, timerId: null },
+  superGame: { active: false, questionIndex: 0, score: 0, secondsLeft: 25, timerId: null }
 };
 
 const els = {
@@ -71,6 +72,8 @@ const els = {
   bigGameQuestion: document.querySelector('#big-game-question'), bigGameInput: document.querySelector('#big-game-input'),
   bigGameSpeakBtn: document.querySelector('#big-game-speak-btn'),
   bigGameScore: document.querySelector('#big-game-score'), bigGameStartBtn: document.querySelector('#big-game-start-btn'),
+  bigGameTime: document.querySelector('#big-game-time'), bigGameFeedback: document.querySelector('#big-game-feedback'),
+  bigGamePlayer1Score: document.querySelector('#big-game-player1-score'), bigGamePlayer2Score: document.querySelector('#big-game-player2-score'),
   bigGameMicBtn: document.querySelector('#big-game-mic-btn'), bigGameSubmitBtn: document.querySelector('#big-game-submit-btn'),
   superGameWrap: document.querySelector('#super-game'),
   superGameQuestion: document.querySelector('#super-game-question'),
@@ -200,8 +203,7 @@ function pointsForAnswer(index) {
   const [_, base] = currentRound().answers[index];
   if (!isReverseRound()) return base * currentRound().multiplier;
   const reverseScale = [15, 30, 45, 60, 90, 120];
-  const mirroredIndex = currentRound().answers.length - 1 - index;
-  return reverseScale[mirroredIndex] || base;
+  return reverseScale[index] || base;
 }
 
 function renderBoard() {
@@ -239,8 +241,8 @@ function updateButtons() {
   const hasNextRound = state.roundIndex < rounds.length - 1;
   els.startBtn.disabled = state.started;
   els.submitBtn.disabled = !playing;
-  els.strikeBtn.disabled = !playing;
-  els.passBtn.disabled = !playing;
+  els.strikeBtn.disabled = !playing || isReverseRound();
+  els.passBtn.disabled = !playing || isReverseRound();
   els.stealBtn.disabled = !canSteal;
   els.nextRoundBtn.disabled = !state.started || !allRevealed || !hasNextRound || state.bigGame.active;
 }
@@ -280,6 +282,7 @@ function startRound() {
   state.roundPoints = 0;
   state.roundScores = { A: 0, B: 0 };
   state.revealedIndices = new Set();
+  state.reverseAnswered = { A: false, B: false };
   state.inSteal = false;
   state.controllingTeam = state.activeTeam;
   renderBoard();
@@ -301,12 +304,38 @@ function handleCorrectAnswer(answerIndex) {
 }
 
 function submitMainAnswer() {
+  if (isReverseRound()) return submitReverseAnswer();
   const input = normalize(els.answerInput.value);
   if (!input) return log('Введите ответ.', 'error');
   const idx = currentRound().answers.findIndex(([a]) => normalize(a) === input);
   if (idx === -1) return log('Ответ не найден на табло. Используйте «Промах».', 'error');
   handleCorrectAnswer(idx);
   els.answerInput.value = '';
+}
+
+function submitReverseAnswer() {
+  const team = state.activeTeam;
+  const input = normalize(els.answerInput.value);
+  if (!input) return log('Введите ответ команды.', 'error');
+  if (state.reverseAnswered[team]) return log(`Команда ${team} уже ответила в этом раунде.`, 'error');
+  const idx = currentRound().answers.findIndex(([answer]) => normalize(answer) === input);
+  state.reverseAnswered[team] = true;
+  if (idx !== -1) {
+    const [text] = currentRound().answers[idx];
+    const earned = pointsForAnswer(idx);
+    state.roundScores[team] += earned; state.totals[team] += earned;
+    state.revealedIndices.add(idx);
+    log(`Команда ${team}: «${text}» — ${earned} очков.`, 'success');
+    renderBoard();
+  } else log(`Команда ${team}: ответа нет на табло — 0 очков.`, 'error');
+  els.answerInput.value = '';
+  if (!state.reverseAnswered[oppositeTeam(team)]) state.activeTeam = oppositeTeam(team);
+  else {
+    revealAllAnswers();
+    log('Игра наоборот завершена: каждая команда дала по одному ответу.');
+    if (state.roundIndex === rounds.length - 1) finishMainGame();
+  }
+  renderStatus(); updateButtons();
 }
 
 function registerStrike() {
@@ -355,49 +384,105 @@ function nextRound() {
 }
 
 function startBigGame() {
-  state.bigGame.active = true;
-  state.bigGame.questionIndex = 0;
-  state.bigGame.score = 0;
+  clearInterval(state.bigGame.timerId);
+  state.bigGame = { active: true, team: state.bigGame.team, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), secondsLeft: 25, timerId: null };
   els.bigGameScore.textContent = '0';
+  els.bigGamePlayer1Score.textContent = '0'; els.bigGamePlayer2Score.textContent = '0';
+  els.bigGameFeedback.textContent = ''; els.bigGameInput.disabled = false;
   els.bigGameStartBtn.disabled = true;
   els.bigGameMicBtn.disabled = false;
   els.bigGameSpeakBtn.disabled = !speechOutputAvailable;
   els.bigGameSubmitBtn.disabled = false;
-  els.bigGameQuestion.textContent = `Вопрос 1: ${bigGameQuestions[0].question}`;
-  speakQuestion(bigGameQuestions[0].question);
-  log('Большая игра началась. Дайте 5 ответов.', 'success');
+  beginBigGameParticipant();
+}
+
+function beginBigGameParticipant() {
+  const g = state.bigGame;
+  g.questionIndex = 0;
+  g.secondsLeft = g.participant === 1 ? 25 : 30;
+  els.bigGameTime.textContent = String(g.secondsLeft);
+  els.bigGameTeam.textContent = `Участник ${g.participant}: 5 вопросов за ${g.secondsLeft} секунд.`;
+  showBigGameQuestion();
+  log(`Большая игра: участник ${g.participant} начинает раунд (${g.secondsLeft} секунд).`, 'success');
+  g.timerId = setInterval(() => {
+    g.secondsLeft -= 1; els.bigGameTime.textContent = String(g.secondsLeft);
+    if (g.secondsLeft <= 0) finishBigGameParticipant();
+  }, 1000);
+}
+
+function showBigGameQuestion() {
+  const q = bigGameQuestions[state.bigGame.questionIndex];
+  if (!q) return;
+  els.bigGameQuestion.textContent = `Вопрос ${state.bigGame.questionIndex + 1}: ${q.question}`;
+  els.bigGameInput.value = '';
+  speakQuestion(q.question);
+}
+
+function playBuzzer() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx(), osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(175, ctx.currentTime);
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.38);
+    osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.4);
+    osc.onended = () => ctx.close();
+  } catch { /* Audio is optional if browser sound is unavailable. */ }
+}
+
+function finishBigGameParticipant() {
+  const g = state.bigGame;
+  if (!g.active) return;
+  clearInterval(g.timerId); g.timerId = null;
+  if (g.participant === 1) {
+    g.participant = 2;
+    els.bigGameFeedback.textContent = 'Передайте ход второму участнику.';
+    beginBigGameParticipant();
+    return;
+  }
+  g.active = false;
+  els.bigGameMicBtn.disabled = true; els.bigGameSpeakBtn.disabled = true;
+  els.bigGameSubmitBtn.disabled = true; els.bigGameInput.disabled = true;
+  window.speechSynthesis?.cancel();
+  const win = g.score >= 200;
+  els.bigGameQuestion.textContent = `Финиш! Общий результат: ${g.score} из 200. ${win ? 'Приз в большой игре выигран!' : 'До 200 очков не хватило.'}`;
+  els.bigGameFeedback.textContent = '';
+  log(els.bigGameQuestion.textContent, win ? 'success' : 'error');
 }
 
 function submitBigGameAnswer() {
-  if (!state.bigGame.active) return;
+  const g = state.bigGame;
+  if (!g.active) return;
   const input = normalize(els.bigGameInput.value);
   if (!input) return log('Введите ответ для большой игры.', 'error');
-  const q = bigGameQuestions[state.bigGame.questionIndex];
+  const questionIndex = g.questionIndex, q = bigGameQuestions[questionIndex];
   const found = q.answers.find(([a]) => normalize(a) === input);
-  const earned = found ? found[1] : 0;
-  state.bigGame.score += earned;
-  els.bigGameScore.textContent = String(state.bigGame.score);
-  log(`Большая игра: «${input}» = ${earned} очков.`, earned > 0 ? 'success' : 'error');
-  state.bigGame.questionIndex += 1;
-  els.bigGameInput.value = '';
-
-  if (state.bigGame.questionIndex >= bigGameQuestions.length) {
-    state.bigGame.active = false;
-    els.bigGameMicBtn.disabled = true;
-    els.bigGameSpeakBtn.disabled = true;
-    els.bigGameSubmitBtn.disabled = true;
-    window.speechSynthesis?.cancel();
-    const win = state.bigGame.score >= 200;
-    els.bigGameQuestion.textContent = win
-      ? `Финиш! Набрано ${state.bigGame.score}. Приз в большой игре выигран!`
-      : `Финиш! Набрано ${state.bigGame.score}. До 200 очков не хватило.`;
-    log(els.bigGameQuestion.textContent, win ? 'success' : 'error');
+  const repeated = g.participant === 2 && g.firstAnswers.has(`${questionIndex}:${input}`);
+  if (g.participant === 1) g.firstAnswers.add(`${questionIndex}:${input}`);
+  const earned = found && !repeated ? found[1] : 0;
+  if (repeated) {
+    playBuzzer();
+    els.bigGameFeedback.textContent = `ПОВТОР! «${input}» уже называл первый участник — 0 очков.`;
+    els.bigGameFeedback.className = 'answer-feedback duplicate';
+  } else {
+    els.bigGameFeedback.textContent = found ? `Ответ принят: +${earned} очков.` : 'Ответа нет на табло — 0 очков.';
+    els.bigGameFeedback.className = `answer-feedback ${found ? 'correct' : 'wrong'}`;
+  }
+  g.score += earned; g.participantScores[g.participant - 1] += earned;
+  els.bigGameScore.textContent = String(g.score);
+  els.bigGamePlayer1Score.textContent = String(g.participantScores[0]);
+  els.bigGamePlayer2Score.textContent = String(g.participantScores[1]);
+  log(repeated ? `Большая игра: повтор «${input}» — 0 очков.` : `Большая игра, участник ${g.participant}: «${input}» = ${earned} очков.`, earned > 0 ? 'success' : 'error');
+  g.questionIndex += 1; els.bigGameInput.value = '';
+  if (g.questionIndex >= bigGameQuestions.length) {
+    if (g.participant === 1) {
+      clearInterval(g.timerId); g.timerId = null; g.participant = 2; beginBigGameParticipant();
+    } else finishBigGameParticipant();
     return;
   }
-
-  const nextQ = bigGameQuestions[state.bigGame.questionIndex];
-  els.bigGameQuestion.textContent = `Вопрос ${state.bigGame.questionIndex + 1}: ${nextQ.question}`;
-  speakQuestion(nextQ.question);
+  showBigGameQuestion();
 }
 
 function finishSuperGame() {
@@ -421,7 +506,7 @@ function finishSuperGame() {
 
 function startSuperGame() {
   clearInterval(state.superGame.timerId);
-  state.superGame = { active: true, questionIndex: 0, score: 0, secondsLeft: 20, timerId: null };
+  state.superGame = { active: true, questionIndex: 0, score: 0, secondsLeft: 25, timerId: null };
   els.superGameStartBtn.disabled = true;
   els.superGameStartBtn.textContent = 'Суперигра идёт…';
   els.superGameSubmitBtn.disabled = false;
@@ -430,12 +515,12 @@ function startSuperGame() {
   els.superGameInput.value = '';
   els.superGameInput.focus();
   els.superGameScore.textContent = '0';
-  els.superGameTime.textContent = '20';
+  els.superGameTime.textContent = '25';
   els.superGameProgress.textContent = '1 / 5';
   els.superGameQuestion.textContent = `Вопрос 1: ${superGameQuestions[0].question}`;
   els.superGameSpeakBtn.disabled = !speechOutputAvailable;
   speakQuestion(superGameQuestions[0].question);
-  log('Суперигра началась. Пять вопросов за 20 секунд!', 'success');
+  log('Суперигра началась. Пять вопросов за 25 секунд!', 'success');
   state.superGame.timerId = setInterval(() => {
     state.superGame.secondsLeft -= 1;
     els.superGameTime.textContent = String(state.superGame.secondsLeft);
@@ -471,18 +556,22 @@ function resetGame() {
   window.speechSynthesis?.cancel();
   stopVoiceRecognition();
   clearInterval(state.superGame.timerId);
+  clearInterval(state.bigGame.timerId);
   state.roundIndex = 0; state.activeTeam = 'A'; state.strikeCount = 0; state.roundPoints = 0;
   state.started = false; state.inSteal = false; state.controllingTeam = 'A';
   state.totals = { A: 0, B: 0 }; state.roundScores = { A: 0, B: 0 }; state.revealedIndices = new Set();
-  state.bigGame = { active: false, team: null, questionIndex: 0, score: 0 };
-  state.superGame = { active: false, questionIndex: 0, score: 0, secondsLeft: 20, timerId: null };
+  state.reverseAnswered = { A: false, B: false };
+  state.bigGame = { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), secondsLeft: 25, timerId: null };
+  state.superGame = { active: false, questionIndex: 0, score: 0, secondsLeft: 25, timerId: null };
   els.question.textContent = 'Вопрос появится после старта игры';
   els.answersList.innerHTML = ''; els.logList.innerHTML = '';
   els.bigGameWrap.hidden = true; els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
   els.bigGameInput.value = ''; els.bigGameScore.textContent = '0';
+  els.bigGameInput.disabled = false; els.bigGameTime.textContent = '25'; els.bigGameFeedback.textContent = '';
+  els.bigGamePlayer1Score.textContent = '0'; els.bigGamePlayer2Score.textContent = '0';
   els.superGameQuestion.textContent = 'Нажмите «Начать суперигру»';
   els.superGameInput.value = ''; els.superGameInput.disabled = true;
-  els.superGameScore.textContent = '0'; els.superGameTime.textContent = '20';
+  els.superGameScore.textContent = '0'; els.superGameTime.textContent = '25';
   els.superGameProgress.textContent = '0 / 5';
   els.superGameStartBtn.disabled = false; els.superGameSubmitBtn.disabled = true;
   els.superGameMicBtn.disabled = true;
@@ -530,3 +619,4 @@ els.superGameInput.addEventListener('keydown', (e) => {
 });
 
 resetGame();
+
