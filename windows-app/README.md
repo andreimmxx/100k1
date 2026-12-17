@@ -1,12 +1,12 @@
 # Windows app
 
-`100k1.exe` is a self-contained Windows launcher for the game. It includes the game files and a small local web server, then opens the game in the default browser. Node.js is not required on the computer running the app.
+`100k1.exe` is a self-contained Windows desktop app. It opens the game in its own window and includes the game files, music, and local web server. Node.js and a separate browser are not required on the computer running the app.
 
 ## Build
 
-Install Node.js 26 or newer, then run `build-windows.ps1` in PowerShell. The executable is written to `windows-app/dist/100k1.exe`.
+Install Node.js 24 or newer, then run `build-windows.ps1` in PowerShell. The executable is written to `windows-app/dist/100k1.exe`.
 
-The app uses the browser for the game interface and voice input. Keep the console window open while playing; closing it stops the local server.
+The portable executable can be launched directly. The in-app browser window provides game controls, voice input, and music volume settings. Microphone access is granted only to the game's local window.
 
 ## Release
 
