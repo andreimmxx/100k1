@@ -465,8 +465,11 @@ function submitBigGameAnswer() {
   const earned = found && !repeated ? found[1] : 0;
   if (repeated) {
     playBuzzer();
-    els.bigGameFeedback.textContent = `ПОВТОР! «${input}» уже называл первый участник — 0 очков.`;
+    els.bigGameFeedback.textContent = `ПОВТОР! «${input}» уже называл первый участник. Попробуйте ещё раз — время идёт.`;
     els.bigGameFeedback.className = 'answer-feedback duplicate';
+    log(`Большая игра: повтор «${input}». Участник 2 отвечает на этот же вопрос; время продолжает идти.`, 'error');
+    els.bigGameInput.value = '';
+    return;
   } else {
     els.bigGameFeedback.textContent = found ? `Ответ принят: +${earned} очков.` : 'Ответа нет на табло — 0 очков.';
     els.bigGameFeedback.className = `answer-feedback ${found ? 'correct' : 'wrong'}`;
