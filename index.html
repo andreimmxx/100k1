@@ -58,7 +58,14 @@
       <section class="big-game" id="big-game" hidden>
         <h2>Большая игра</h2>
         <p id="big-game-team"></p>
+        <div class="super-game-status" aria-live="polite">
+          <p>Время участника: <strong id="big-game-time">25</strong> сек.</p>
+          <p>Участник 1: <strong id="big-game-player1-score">0</strong></p>
+          <p>Участник 2: <strong id="big-game-player2-score">0</strong></p>
+          <p>Общий счёт: <strong id="big-game-score">0</strong> / 200</p>
+        </div>
         <p id="big-game-question">Нажмите «Начать большую игру»</p>
+        <p id="big-game-feedback" class="answer-feedback" aria-live="polite"></p>
         <button id="big-game-speak-btn" class="speak-btn" type="button" disabled>🔊 Повторить вопрос</button>
         <div class="input-group">
           <label for="big-game-input">Ответ:</label>
@@ -69,15 +76,14 @@
           <button id="big-game-mic-btn" class="mic-btn" type="button" aria-label="Ответить голосом в большой игре">🎙 Ответить голосом</button>
           <button id="big-game-submit-btn" disabled>Ответить</button>
         </div>
-        <p>Очки большой игры: <strong id="big-game-score">0</strong> / 200</p>
       </section>
 
       <section class="super-game" id="super-game">
         <h2>Суперигра — один игрок</h2>
-        <p class="super-game-meta">Цель: 100 очков · 5 вопросов · 20 секунд на все ответы</p>
+        <p class="super-game-meta">Цель: 100 очков · 5 вопросов · 25 секунд на все ответы</p>
         <div class="super-game-status" aria-live="polite">
           <p>Вопрос: <strong id="super-game-progress">0 / 5</strong></p>
-          <p>Время: <strong id="super-game-time">20</strong> сек.</p>
+          <p>Время: <strong id="super-game-time">25</strong> сек.</p>
           <p>Очки: <strong id="super-game-score">0</strong> / 100</p>
         </div>
         <p id="super-game-question">Нажмите «Начать суперигру»</p>
@@ -97,10 +103,10 @@
         <h2>Правила (как в ТВ-версии)</h2>
         <ul>
           <li>Этапы: обычный, двойной, тройной и «Игра наоборот».</li>
-          <li>В «Игре наоборот» чем менее популярный ответ, тем больше очков.</li>
+          <li>В «Игре наоборот» каждая команда дает один ответ; менее популярный ответ приносит больше очков.</li>
           <li>После 3 промахов право ответа переходит сопернику (перехват).</li>
-          <li>После основных этапов команда-победитель играет «Большую игру» на 200 очков.</li>
-          <li>В «Суперигре» один игрок отвечает на 5 вопросов за 20 секунд; цель — 100 очков.</li>
+          <li>После основных этапов команда-победитель играет «Большую игру»: два участника отвечают на 5 вопросов, второй участник получает 30 секунд. Повторы ответа первого участника не засчитываются.</li>
+          <li>В «Суперигре» один игрок отвечает на 5 вопросов за 25 секунд; цель — 100 очков.</li>
         </ul>
       </section>
 
@@ -113,3 +119,4 @@
     <script src="script.js"></script>
   </body>
 </html>
+
