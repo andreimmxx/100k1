@@ -1,45 +1,7 @@
-const rounds = [
-  {
-    type: 'classic',
-    multiplier: 1,
-    question: 'Что человек проверяет перед выходом из дома?',
-    answers: [['ключи', 34], ['телефон', 26], ['кошелек', 17], ['дверь', 11], ['свет', 7], ['окна', 5]]
-  },
-  {
-    type: 'classic',
-    multiplier: 2,
-    question: 'Что обычно берут с собой на пикник?',
-    answers: [['еду', 31], ['воду', 24], ['плед', 18], ['мяч', 12], ['посуду', 9], ['салфетки', 6]]
-  },
-  {
-    type: 'classic',
-    multiplier: 3,
-    question: 'Что может разбудить человека среди ночи?',
-    answers: [['шум', 32], ['будильник', 24], ['кошмар', 17], ['жажда', 12], ['ребенок', 9], ['соседи', 6]]
-  },
-  {
-    type: 'reverse',
-    multiplier: 1,
-    question: 'Что можно случайно найти в кармане старой куртки?',
-    answers: [['чек', 35], ['монету', 25], ['фантик', 16], ['билет', 10], ['пуговицу', 8], ['листок', 6]]
-  }
-];
-
-const bigGameQuestions = [
-  { question: 'Что обычно покупают к чаю?', answers: [['печенье', 38], ['торт', 25], ['конфеты', 19], ['пирог', 11], ['шоколад', 7]] },
-  { question: 'Какой звук слышно утром в городе?', answers: [['машины', 36], ['будильник', 24], ['птицы', 18], ['голоса', 13], ['трамвай', 9]] },
-  { question: 'Что люди делают в очереди?', answers: [['смотрят в телефон', 39], ['разговаривают', 24], ['ждут', 18], ['читают', 11], ['считают людей', 8]] },
-  { question: 'Что можно взять напрокат на отдыхе?', answers: [['велосипед', 34], ['лодку', 26], ['самокат', 19], ['лыжи', 13], ['палатку', 8]] },
-  { question: 'Какой подарок подходит почти на любой праздник?', answers: [['цветы', 35], ['книга', 24], ['сладости', 20], ['сертификат', 13], ['открытка', 8]] }
-];
-
-const superGameQuestions = [
-  { question: 'Назовите фрукт, который часто кладут в кашу.', answers: [['банан', 36], ['яблоко', 27], ['ягоды', 19], ['груша', 11], ['изюм', 7]] },
-  { question: 'Что люди обычно берут с собой в дорогу?', answers: [['воду', 33], ['телефон', 28], ['еду', 19], ['наушники', 12], ['книгу', 8]] },
-  { question: 'Назовите домашнее животное, которое любит спать.', answers: [['кошка', 42], ['собака', 28], ['хомяк', 14], ['кролик', 9], ['попугай', 7]] },
-  { question: 'Что можно увидеть на ночном небе?', answers: [['звезды', 39], ['луну', 31], ['облака', 14], ['самолет', 10], ['спутник', 6]] },
-  { question: 'Что обычно кладут в школьный рюкзак?', answers: [['тетради', 34], ['учебники', 29], ['пенал', 18], ['воду', 11], ['перекус', 8]] }
-];
+let roundPools = [];
+let rounds = [];
+let bigGameQuestionBank = [];
+let bigGameQuestions = [];
 
 const state = {
   roundIndex: 0,
@@ -54,7 +16,6 @@ const state = {
   revealedIndices: new Set(),
   reverseAnswered: { A: false, B: false },
   bigGame: { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 30, timerId: null },
-  superGame: { active: false, questionIndex: 0, score: 0, secondsLeft: 30, timerId: null }
 };
 
 const els = {
@@ -76,24 +37,12 @@ const els = {
   bigGamePlayer1Score: document.querySelector('#big-game-player1-score'), bigGamePlayer2Score: document.querySelector('#big-game-player2-score'),
   bigGameSecondStartBtn: document.querySelector('#big-game-player2-start-btn'),
   bigGameMicBtn: document.querySelector('#big-game-mic-btn'), bigGameSubmitBtn: document.querySelector('#big-game-submit-btn'),
-  superGameWrap: document.querySelector('#super-game'),
-  superGameQuestion: document.querySelector('#super-game-question'),
-  superGameSpeakBtn: document.querySelector('#super-game-speak-btn'),
-  superGameInput: document.querySelector('#super-game-input'),
-  superGameScore: document.querySelector('#super-game-score'),
-  superGameTime: document.querySelector('#super-game-time'),
-  superGameProgress: document.querySelector('#super-game-progress'),
-  superGameMicBtn: document.querySelector('#super-game-mic-btn'),
-  superGameStartBtn: document.querySelector('#super-game-start-btn'),
-  superGameSubmitBtn: document.querySelector('#super-game-submit-btn')
 };
 
 let activeRecognition = null;
 let activeRecognitionInput = null;
 let pendingQuestionSpeech = null;
 const speechOutputAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-
-els.roundTotal.textContent = String(rounds.length);
 
 const normalize = (t) => t.toLowerCase().trim().replace(/ё/g, 'е').replace(/[.,!?;:]/g, '').replace(/\s+/g, ' ');
 const russianWordEndings = [
@@ -104,6 +53,24 @@ const russianWordEndings = [
   'ешь', 'ишь', 'ете', 'ите', 'ют', 'ут', 'ят', 'ат', 'ет', 'ит', 'ала', 'яли', 'или', 'ало', 'ать', 'ять', 'ить', 'еть', 'оть', 'уть', 'ыть', 'ть', 'ся',
   'а', 'я', 'ы', 'и', 'у', 'ю', 'е', 'о'
 ].sort((a, b) => b.length - a.length);
+
+function shuffleArray(items) {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+function prepareRoundQuestions() {
+  rounds = roundPools.map(({ type, multiplier, questions }) => ({
+    type,
+    multiplier,
+    ...shuffleArray(questions)[0]
+  }));
+  els.roundTotal.textContent = String(rounds.length);
+}
 
 function stemRussianWord(word) {
   if (word.length < 4) return word;
@@ -404,6 +371,7 @@ function nextRound() {
 
 function startBigGame() {
   clearInterval(state.bigGame.timerId);
+  bigGameQuestions = shuffleArray(bigGameQuestionBank).slice(0, 5);
   state.bigGame = { active: true, team: state.bigGame.team, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 30, timerId: null };
   els.bigGameScore.textContent = '0';
   els.bigGamePlayer1Score.textContent = '0'; els.bigGamePlayer2Score.textContent = '0';
@@ -525,84 +493,18 @@ function submitBigGameAnswer() {
   showBigGameQuestion();
 }
 
-function finishSuperGame() {
-  if (!state.superGame.active) return;
-  state.superGame.active = false;
-  clearInterval(state.superGame.timerId);
-  state.superGame.timerId = null;
-  pendingQuestionSpeech = null;
-  window.speechSynthesis?.cancel();
-  stopVoiceRecognition(els.superGameInput);
-  els.superGameMicBtn.disabled = true;
-  els.superGameSpeakBtn.disabled = true;
-  els.superGameSubmitBtn.disabled = true;
-  els.superGameInput.disabled = true;
-  els.superGameStartBtn.disabled = false;
-  els.superGameStartBtn.textContent = 'Сыграть ещё раз';
-  const won = state.superGame.score >= 100;
-  els.superGameQuestion.textContent = `${state.superGame.questionIndex === 5 ? 'Все вопросы пройдены' : 'Время вышло'}! Набрано ${state.superGame.score} из 100. ${won ? 'Суперигра выиграна!' : 'Попробуйте ещё раз!'}`;
-  log(`Суперигра завершена: ${state.superGame.score} очков за ${state.superGame.questionIndex} вопросов.`, won ? 'success' : 'error');
-}
-
-function startSuperGame() {
-  clearInterval(state.superGame.timerId);
-  state.superGame = { active: true, questionIndex: 0, score: 0, secondsLeft: 30, timerId: null };
-  els.superGameStartBtn.disabled = true;
-  els.superGameStartBtn.textContent = 'Суперигра идёт…';
-  els.superGameSubmitBtn.disabled = false;
-  els.superGameMicBtn.disabled = false;
-  els.superGameInput.disabled = false;
-  els.superGameInput.value = '';
-  els.superGameInput.focus();
-  els.superGameScore.textContent = '0';
-  els.superGameTime.textContent = '30';
-  els.superGameProgress.textContent = '1 / 5';
-  els.superGameQuestion.textContent = `Вопрос 1: ${superGameQuestions[0].question}`;
-  els.superGameSpeakBtn.disabled = !speechOutputAvailable;
-  speakQuestion(superGameQuestions[0].question);
-  log('Суперигра началась. Пять вопросов за 30 секунд!', 'success');
-  state.superGame.timerId = setInterval(() => {
-    state.superGame.secondsLeft -= 1;
-    els.superGameTime.textContent = String(state.superGame.secondsLeft);
-    if (state.superGame.secondsLeft <= 0) finishSuperGame();
-  }, 1000);
-}
-
-function submitSuperGameAnswer() {
-  if (!state.superGame.active) return;
-  const input = normalize(els.superGameInput.value);
-  if (!input) return log('Введите ответ для суперигры.', 'error');
-  const q = superGameQuestions[state.superGame.questionIndex];
-  const found = q.answers.find(([answer]) => normalize(answer) === input);
-  const earned = found ? found[1] : 0;
-  state.superGame.score += earned;
-  state.superGame.questionIndex += 1;
-  els.superGameScore.textContent = String(state.superGame.score);
-  els.superGameInput.value = '';
-  log(`Суперигра: «${input}» = ${earned} очков.`, earned > 0 ? 'success' : 'error');
-
-  if (state.superGame.questionIndex >= superGameQuestions.length) {
-    finishSuperGame();
-    return;
-  }
-  els.superGameProgress.textContent = `${state.superGame.questionIndex + 1} / 5`;
-  els.superGameQuestion.textContent = `Вопрос ${state.superGame.questionIndex + 1}: ${superGameQuestions[state.superGame.questionIndex].question}`;
-  speakQuestion(superGameQuestions[state.superGame.questionIndex].question);
-  els.superGameInput.focus();
-}
-
 function resetGame() {
   pendingQuestionSpeech = null;
   window.speechSynthesis?.cancel();
   stopVoiceRecognition();
-  clearInterval(state.superGame.timerId);
   clearInterval(state.bigGame.timerId);
+  prepareRoundQuestions();
+  bigGameQuestions = [];
   state.roundIndex = 0; state.activeTeam = 'A'; state.strikeCount = 0; state.roundPoints = 0;
   state.started = false; state.inSteal = false; state.controllingTeam = 'A';
   state.totals = { A: 0, B: 0 }; state.roundScores = { A: 0, B: 0 }; state.revealedIndices = new Set();
   state.reverseAnswered = { A: false, B: false };
   state.bigGame = { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 30, timerId: null };
-  state.superGame = { active: false, questionIndex: 0, score: 0, secondsLeft: 30, timerId: null };
   els.question.textContent = 'Вопрос появится после старта игры';
   els.answersList.innerHTML = ''; els.logList.innerHTML = '';
   els.bigGameWrap.hidden = true; els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
@@ -610,14 +512,7 @@ function resetGame() {
   els.bigGameInput.disabled = false; els.bigGameTime.textContent = '30'; els.bigGameFeedback.textContent = '';
   els.bigGamePlayer1Score.textContent = '0'; els.bigGamePlayer2Score.textContent = '0';
   els.bigGameSecondStartBtn.disabled = true; els.bigGameSecondStartBtn.hidden = true;
-  els.superGameQuestion.textContent = 'Нажмите «Начать суперигру»';
-  els.superGameInput.value = ''; els.superGameInput.disabled = true;
-  els.superGameScore.textContent = '0'; els.superGameTime.textContent = '30';
-  els.superGameProgress.textContent = '0 / 5';
-  els.superGameStartBtn.disabled = false; els.superGameSubmitBtn.disabled = true;
-  els.superGameMicBtn.disabled = true;
-  els.bigGameSpeakBtn.disabled = true; els.superGameSpeakBtn.disabled = true;
-  els.superGameStartBtn.textContent = 'Начать суперигру';
+  els.bigGameSpeakBtn.disabled = true;
   renderStatus(); updateButtons();
   log('Игра сброшена. Нажмите «Старт игры».');
 }
@@ -644,15 +539,6 @@ els.bigGameMicBtn.addEventListener('click', () => {
     () => state.bigGame.active && !state.bigGame.waitingForSecondParticipant && state.bigGame.participant === participant && state.bigGame.questionIndex === questionIndex
   );
 });
-els.superGameStartBtn.addEventListener('click', startSuperGame);
-els.superGameSubmitBtn.addEventListener('click', submitSuperGameAnswer);
-els.superGameSpeakBtn.addEventListener('click', () => speakQuestion(els.superGameQuestion.textContent.replace(/^Вопрос \d+: /, '')));
-els.superGameMicBtn.addEventListener('click', () => listenForAnswer(
-  els.superGameInput,
-  els.superGameMicBtn,
-  submitSuperGameAnswer,
-  () => state.superGame.active
-));
 els.answerInput.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   e.preventDefault();
@@ -661,9 +547,27 @@ els.answerInput.addEventListener('keydown', (e) => {
 els.bigGameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !els.bigGameSubmitBtn.disabled) submitBigGameAnswer();
 });
-els.superGameInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !els.superGameSubmitBtn.disabled) submitSuperGameAnswer();
-});
+async function loadQuestionBank() {
+  els.startBtn.disabled = true;
+  try {
+    const response = await fetch('./questions.json', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const questionData = await response.json();
+    if (!Array.isArray(questionData.rounds) || questionData.rounds.length !== 4 || questionData.rounds.some((round) => !Array.isArray(round.questions) || round.questions.length < 5)) {
+      throw new Error('В questions.json должны быть четыре набора минимум по пять вопросов.');
+    }
+    if (!Array.isArray(questionData.bigGameQuestions) || questionData.bigGameQuestions.length < 5) {
+      throw new Error('В questions.json должно быть минимум пять вопросов большой игры.');
+    }
+    roundPools = questionData.rounds;
+    bigGameQuestionBank = questionData.bigGameQuestions;
+    resetGame();
+  } catch (error) {
+    els.question.textContent = 'Не удалось загрузить questions.json. Запустите игру через start-game.bat.';
+    els.startBtn.disabled = true;
+    log(`Ошибка загрузки банка вопросов: ${error.message}`, 'error');
+  }
+}
 
-resetGame();
+loadQuestionBank();
 
