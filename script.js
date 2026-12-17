@@ -123,15 +123,25 @@ function listenForAnswer(input, button, submitAnswer, isGameActive) {
   recognition.maxAlternatives = 1;
   button.disabled = true;
   button.textContent = 'Слушаю…';
+  let answerSubmitted = false;
 
   recognition.onresult = (event) => {
-    const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+    if (answerSubmitted) return;
+    const result = event.results?.[event.resultIndex] || event.results?.[0];
+    if (!result || result.isFinal === false) return;
+    const transcript = result[0]?.transcript?.trim();
     if (!transcript) {
       log('Не удалось распознать ответ. Попробуйте ещё раз или введите его вручную.', 'error');
       return;
     }
+    answerSubmitted = true;
     input.value = transcript;
     submitAnswer();
+    try {
+      recognition.stop();
+    } catch {
+      // Recognition may already be stopping after its final result.
+    }
   };
   recognition.onerror = (event) => {
     const messages = {
@@ -483,3 +493,4 @@ els.superGameInput.addEventListener('keydown', (e) => {
 });
 
 resetGame();
+
