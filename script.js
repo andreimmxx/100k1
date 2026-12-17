@@ -230,10 +230,16 @@ function renderBoard() {
   round.answers.forEach(([text], index) => {
     const item = document.createElement('li');
     const button = document.createElement('button');
+    const revealed = state.revealedIndices.has(index);
     button.type = 'button';
-    button.className = 'host-answer-button';
+    button.className = `host-answer-button ${revealed ? 'revealed' : 'hidden'}`;
     button.dataset.answerIndex = String(index);
-    button.textContent = `${index + 1}. ${text} — ${pointsForAnswer(index)} очков`;
+    button.textContent = revealed
+      ? `${index + 1}. ${text} — ${pointsForAnswer(index)} очков`
+      : `${index + 1}. ████████`;
+    button.setAttribute('aria-label', revealed
+      ? `Ответ ${index + 1}: ${text}, ${pointsForAnswer(index)} очков`
+      : `Открыть ответ ${index + 1}`);
     button.addEventListener('click', () => revealHostAnswer(index));
     item.append(button);
     els.hostAnswersList.append(item);
