@@ -222,29 +222,22 @@ function renderBoard() {
     const revealed = state.revealedIndices.has(index);
     const pts = pointsForAnswer(index);
     const item = document.createElement('li');
-    item.className = `answer-card ${revealed ? 'revealed' : 'hidden'}`;
-    item.innerHTML = `<span class="slot">${index + 1}</span><span class="text">${revealed ? text : '████████'}</span><span class="points">${revealed ? pts : '—'}</span>`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `answer-card ${revealed ? 'revealed' : 'hidden'}`;
+    button.innerHTML = `<span class="slot">${index + 1}</span><span class="text">${revealed ? text : '████████'}</span><span class="points">${revealed ? pts : '—'}</span>`;
+    button.disabled = !state.started || state.bigGame.active || (revealed && !isReverseRound()) || (isReverseRound() && state.reverseAnswered.A && state.reverseAnswered.B);
+    button.setAttribute('aria-label', revealed ? `Ответ ${index + 1}: ${text}, ${pts} очков` : `Открыть поле ${index + 1}`);
+    button.addEventListener('click', () => revealGameAnswer(index));
+    item.append(button);
     els.answersList.append(item);
   });
   els.hostAnswersList.innerHTML = '';
   round.answers.forEach(([text], index) => {
     const item = document.createElement('li');
-    const button = document.createElement('button');
-    const revealed = state.revealedIndices.has(index);
-    button.type = 'button';
-    button.className = `host-answer-button ${revealed ? 'revealed' : 'hidden'}`;
-    button.dataset.answerIndex = String(index);
-    button.textContent = revealed
-      ? `${index + 1}. ${text} — ${pointsForAnswer(index)} очков`
-      : `${index + 1}. ████████`;
-    button.setAttribute('aria-label', revealed
-      ? `Ответ ${index + 1}: ${text}, ${pointsForAnswer(index)} очков`
-      : `Открыть ответ ${index + 1}`);
-    button.addEventListener('click', () => revealHostAnswer(index));
-    item.append(button);
+    item.textContent = `${index + 1}. ${text} — ${pointsForAnswer(index)} очков`;
     els.hostAnswersList.append(item);
   });
-  updateHostAnswerButtons();
 }
 
 function renderStatus() {
@@ -260,15 +253,6 @@ function renderStatus() {
 
 function revealAllAnswers() { currentRound().answers.forEach((_, i) => state.revealedIndices.add(i)); renderBoard(); }
 
-function updateHostAnswerButtons() {
-  if (!els.hostAnswersList) return;
-  els.hostAnswersList.querySelectorAll('[data-answer-index]').forEach((button) => {
-    const index = Number(button.dataset.answerIndex);
-    const reverseTurnComplete = isReverseRound() && state.reverseAnswered.A && state.reverseAnswered.B;
-    button.disabled = !state.started || state.bigGame.active || reverseTurnComplete || (state.revealedIndices.has(index) && !isReverseRound());
-  });
-}
-
 function updateButtons() {
   const playing = state.started && !state.inSteal && !state.bigGame.active;
   const canSteal = state.started && state.inSteal;
@@ -280,10 +264,9 @@ function updateButtons() {
   els.passBtn.disabled = !playing || isReverseRound();
   els.stealBtn.disabled = !canSteal;
   els.nextRoundBtn.disabled = !state.started || !allRevealed || !hasNextRound || state.bigGame.active;
-  updateHostAnswerButtons();
 }
 
-function revealHostAnswer(answerIndex) {
+function revealGameAnswer(answerIndex) {
   if (!state.started || state.bigGame.active || (state.revealedIndices.has(answerIndex) && !isReverseRound())) return;
   if (state.inSteal) {
     const [text] = currentRound().answers[answerIndex];
@@ -594,7 +577,7 @@ function resetGame() {
   state.bigGame = { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 35, timerId: null };
   els.question.textContent = 'Вопрос появится после старта игры';
   els.answersList.innerHTML = ''; els.hostAnswersList.innerHTML = ''; els.logList.innerHTML = '';
-  els.hostBoardDetails.open = false;
+  els.hostBoardDetails.open = true;
   els.bigGameWrap.hidden = true; els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
   els.bigGameInput.value = ''; els.bigGameScore.textContent = '0';
   els.bigGameInput.disabled = false; els.bigGameTime.textContent = '35'; els.bigGameFeedback.textContent = '';
