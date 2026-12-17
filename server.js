@@ -10,13 +10,15 @@ const files = new Map([
   ['/index.html', 'index.html'],
   ['/script.js', 'script.js'],
   ['/style.css', 'style.css'],
-  ['/questions.json', 'questions.json']
+  ['/questions.json', 'questions.json'],
+  ['/assets/bgm/SunsetWalk.ogg', 'assets/bgm/SunsetWalk.ogg']
 ]);
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8'
+  '.json': 'application/json; charset=utf-8',
+  '.ogg': 'audio/ogg'
 };
 
 const server = http.createServer((request, response) => {
