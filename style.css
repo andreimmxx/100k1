@@ -270,6 +270,26 @@ button:disabled {
   color: var(--muted);
 }
 
+.answer-feedback {
+  min-height: 1.4em;
+  font-weight: 700;
+}
+
+.answer-feedback.correct { color: var(--ok); }
+.answer-feedback.wrong { color: var(--danger); }
+.answer-feedback.duplicate {
+  color: #ffd37a;
+  background: rgba(125, 41, 51, 0.45);
+  border: 1px solid var(--danger);
+  border-radius: 9px;
+  padding: 10px 12px;
+  animation: duplicate-flash 0.35s ease-in-out 2 alternate;
+}
+
+@keyframes duplicate-flash {
+  to { background: rgba(255, 107, 107, 0.45); }
+}
+
 .super-game-status {
   display: flex;
   flex-wrap: wrap;
@@ -321,3 +341,4 @@ button:disabled {
     gap: 6px;
   }
 }
+
