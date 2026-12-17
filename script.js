@@ -95,7 +95,25 @@ const speechOutputAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtt
 
 els.roundTotal.textContent = String(rounds.length);
 
-const normalize = (t) => t.toLowerCase().trim().replace('ё', 'е').replace(/[.,!?;:]/g, '');
+const normalize = (t) => t.toLowerCase().trim().replace(/ё/g, 'е').replace(/[.,!?;:]/g, '').replace(/\s+/g, ' ');
+const russianWordEndings = [
+  'иями', 'остью', 'остей', 'аться', 'яться', 'иться', 'ались', 'алось', 'алась',
+  'ующего', 'ующему', 'ующими', 'ующую', 'ющего', 'щего', 'щему', 'щими', 'щую',
+  'ого', 'его', 'ому', 'ему', 'ыми', 'ими', 'ая', 'яя', 'ое', 'ее', 'ые', 'ие', 'ый', 'ий', 'ых', 'их', 'ым', 'им', 'ую', 'юю',
+  'ями', 'ами', 'ией', 'иям', 'иях', 'ием', 'ости', 'ость', 'ах', 'ях', 'ов', 'ев', 'ей', 'ом', 'ем', 'ой', 'ою', 'ею', 'ам', 'ям',
+  'ешь', 'ишь', 'ете', 'ите', 'ют', 'ут', 'ят', 'ат', 'ет', 'ит', 'ала', 'яли', 'или', 'ало', 'ать', 'ять', 'ить', 'еть', 'оть', 'уть', 'ыть', 'ть', 'ся',
+  'а', 'я', 'ы', 'и', 'у', 'ю', 'е', 'о'
+].sort((a, b) => b.length - a.length);
+
+function stemRussianWord(word) {
+  if (word.length < 4) return word;
+  const ending = russianWordEndings.find((suffix) => word.endsWith(suffix) && word.length - suffix.length >= 3);
+  return ending ? word.slice(0, -ending.length) : word;
+}
+
+function canonicalBigGameAnswer(answer) {
+  return normalize(answer).split(' ').map(stemRussianWord).join(' ');
+}
 const currentRound = () => rounds[state.roundIndex];
 const oppositeTeam = (t) => (t === 'A' ? 'B' : 'A');
 
@@ -478,9 +496,10 @@ function submitBigGameAnswer() {
   const input = normalize(els.bigGameInput.value);
   if (!input) return log('Введите ответ для большой игры.', 'error');
   const questionIndex = g.questionIndex, q = bigGameQuestions[questionIndex];
-  const found = q.answers.find(([a]) => normalize(a) === input);
-  const repeated = g.participant === 2 && g.firstAnswers.has(`${questionIndex}:${input}`);
-  if (g.participant === 1) g.firstAnswers.add(`${questionIndex}:${input}`);
+  const canonicalInput = canonicalBigGameAnswer(input);
+  const found = q.answers.find(([a]) => canonicalBigGameAnswer(a) === canonicalInput);
+  const repeated = g.participant === 2 && g.firstAnswers.has(`${questionIndex}:${canonicalInput}`);
+  if (g.participant === 1) g.firstAnswers.add(`${questionIndex}:${canonicalInput}`);
   const earned = found && !repeated ? found[1] : 0;
   if (repeated) {
     playBuzzer();
