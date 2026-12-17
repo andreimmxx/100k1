@@ -130,7 +130,7 @@ function speakQuestion(text) {
   window.speechSynthesis.speak(utterance);
 }
 
-function listenForAnswer(input, button, submitAnswer, isGameActive) {
+function listenForAnswer(input, button, submitAnswer, isGameActive, isCurrentPrompt = isGameActive) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) {
     return log('Голосовой ввод не поддерживается этим браузером. Используйте Chrome или введите ответ вручную.', 'error');
@@ -149,7 +149,7 @@ function listenForAnswer(input, button, submitAnswer, isGameActive) {
   let answerSubmitted = false;
 
   recognition.onresult = (event) => {
-    if (answerSubmitted) return;
+    if (answerSubmitted || !isCurrentPrompt()) return;
     const result = event.results?.[event.resultIndex] || event.results?.[0];
     if (!result || result.isFinal === false) return;
     const transcript = result[0]?.transcript?.trim();
@@ -435,6 +435,7 @@ function playBuzzer() {
 function finishBigGameParticipant() {
   const g = state.bigGame;
   if (!g.active) return;
+  stopVoiceRecognition(els.bigGameInput);
   clearInterval(g.timerId); g.timerId = null;
   if (g.participant === 1) {
     g.participant = 2;
@@ -591,12 +592,17 @@ els.resetBtn.addEventListener('click', resetGame);
 els.bigGameStartBtn.addEventListener('click', startBigGame);
 els.bigGameSubmitBtn.addEventListener('click', submitBigGameAnswer);
 els.bigGameSpeakBtn.addEventListener('click', () => speakQuestion(els.bigGameQuestion.textContent.replace(/^Вопрос \d+: /, '')));
-els.bigGameMicBtn.addEventListener('click', () => listenForAnswer(
-  els.bigGameInput,
-  els.bigGameMicBtn,
-  submitBigGameAnswer,
-  () => state.bigGame.active
-));
+els.bigGameMicBtn.addEventListener('click', () => {
+  const participant = state.bigGame.participant;
+  const questionIndex = state.bigGame.questionIndex;
+  listenForAnswer(
+    els.bigGameInput,
+    els.bigGameMicBtn,
+    submitBigGameAnswer,
+    () => state.bigGame.active,
+    () => state.bigGame.active && state.bigGame.participant === participant && state.bigGame.questionIndex === questionIndex
+  );
+});
 els.superGameStartBtn.addEventListener('click', startSuperGame);
 els.superGameSubmitBtn.addEventListener('click', submitSuperGameAnswer);
 els.superGameSpeakBtn.addEventListener('click', () => speakQuestion(els.superGameQuestion.textContent.replace(/^Вопрос \d+: /, '')));
