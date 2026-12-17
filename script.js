@@ -44,6 +44,37 @@ let activeRecognition = null;
 let activeRecognitionInput = null;
 let pendingQuestionSpeech = null;
 const speechOutputAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+let gameMusicActive = false;
+
+const musicPreference = (() => {
+  try { return JSON.parse(localStorage.getItem('100k1-music') || '{}'); }
+  catch { return {}; }
+})();
+const musicEls = {
+  audio: document.querySelector('#game-music'),
+  enabled: document.querySelector('#music-enabled'),
+  volume: document.querySelector('#music-volume'),
+  value: document.querySelector('#music-volume-value'),
+};
+if (musicPreference.enabled === false) musicEls.enabled.checked = false;
+if (Number.isFinite(musicPreference.volume)) musicEls.volume.value = String(Math.max(0, Math.min(35, musicPreference.volume)));
+
+function updateGameMusic() {
+  const volume = Number(musicEls.volume.value);
+  musicEls.audio.volume = volume / 100;
+  musicEls.value.value = `${volume}%`;
+  try { localStorage.setItem('100k1-music', JSON.stringify({ enabled: musicEls.enabled.checked, volume })); }
+  catch { /* Music preferences are optional. */ }
+
+  if (!gameMusicActive || !musicEls.enabled.checked || volume === 0) {
+    musicEls.audio.pause();
+    return;
+  }
+  if (musicEls.audio.paused) musicEls.audio.play().catch(() => {});
+}
+
+musicEls.enabled.addEventListener('change', updateGameMusic);
+musicEls.volume.addEventListener('input', updateGameMusic);
 
 const normalize = (t) => t.toLowerCase().trim().replace(/ё/g, 'е').replace(/[.,!?;:]/g, '').replace(/\s+/g, ' ');
 const answerAliasRoots = new Map();
@@ -315,6 +346,8 @@ function awardRoundTo(team, viaSteal = false) {
 }
 
 function startRound() {
+  gameMusicActive = true;
+  updateGameMusic();
   state.strikeCount = 0;
   state.roundPoints = 0;
   state.roundScores = { A: 0, B: 0 };
@@ -439,6 +472,8 @@ function nextRound() {
 }
 
 function startBigGame() {
+  gameMusicActive = true;
+  updateGameMusic();
   clearInterval(state.bigGame.timerId);
   bigGameQuestions = shuffleArray(bigGameQuestionBank).slice(0, 5);
   state.bigGame = { active: true, team: state.bigGame.team, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 35, timerId: null };
@@ -517,6 +552,8 @@ function finishBigGameParticipant() {
     return;
   }
   g.active = false;
+  gameMusicActive = false;
+  updateGameMusic();
   stopVoiceRecognition(els.bigGameInput);
   els.bigGameMicBtn.disabled = true; els.bigGameSpeakBtn.disabled = true;
   els.bigGameSubmitBtn.disabled = true; els.bigGameInput.disabled = true;
@@ -564,6 +601,8 @@ function submitBigGameAnswer() {
 }
 
 function resetGame() {
+  gameMusicActive = false;
+  updateGameMusic();
   pendingQuestionSpeech = null;
   window.speechSynthesis?.cancel();
   stopVoiceRecognition();
