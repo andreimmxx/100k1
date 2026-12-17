@@ -15,11 +15,12 @@ const state = {
   roundScores: { A: 0, B: 0 },
   revealedIndices: new Set(),
   reverseAnswered: { A: false, B: false },
-  bigGame: { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 30, timerId: null },
+  bigGame: { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 35, timerId: null },
 };
 
 const els = {
   question: document.querySelector('#question-text'), answersList: document.querySelector('#answers-list'),
+  hostAnswersList: document.querySelector('#host-answers-list'), hostBoardDetails: document.querySelector('#host-board-details'),
   teamARound: document.querySelector('#team-a-round'), teamATotal: document.querySelector('#team-a-total'),
   teamBRound: document.querySelector('#team-b-round'), teamBTotal: document.querySelector('#team-b-total'),
   roundNumber: document.querySelector('#round-number'), roundTotal: document.querySelector('#round-total'),
@@ -45,6 +46,7 @@ let pendingQuestionSpeech = null;
 const speechOutputAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
 const normalize = (t) => t.toLowerCase().trim().replace(/ё/g, 'е').replace(/[.,!?;:]/g, '').replace(/\s+/g, ' ');
+const answerAliasRoots = new Map();
 const russianWordEndings = [
   'иями', 'остью', 'остей', 'аться', 'яться', 'иться', 'ались', 'алось', 'алась',
   'ующего', 'ующему', 'ующими', 'ующую', 'ющего', 'щего', 'щему', 'щими', 'щую',
@@ -78,8 +80,27 @@ function stemRussianWord(word) {
   return ending ? word.slice(0, -ending.length) : word;
 }
 
-function canonicalBigGameAnswer(answer) {
+function stemAnswer(answer) {
   return normalize(answer).split(' ').map(stemRussianWord).join(' ');
+}
+
+function configureAnswerAliases(groups = []) {
+  answerAliasRoots.clear();
+  groups.forEach((group) => {
+    if (!Array.isArray(group) || group.length < 2) return;
+    const canonical = stemAnswer(group[0]);
+    group.forEach((alias) => answerAliasRoots.set(stemAnswer(alias), canonical));
+  });
+}
+
+function canonicalAnswer(answer) {
+  const stemmed = stemAnswer(answer);
+  return answerAliasRoots.get(stemmed) || stemmed;
+}
+
+function findAnswerIndex(answers, response) {
+  const canonicalResponse = canonicalAnswer(response);
+  return answers.findIndex(([answer]) => canonicalAnswer(answer) === canonicalResponse);
 }
 const currentRound = () => rounds[state.roundIndex];
 const oppositeTeam = (t) => (t === 'A' ? 'B' : 'A');
@@ -205,6 +226,19 @@ function renderBoard() {
     item.innerHTML = `<span class="slot">${index + 1}</span><span class="text">${revealed ? text : '████████'}</span><span class="points">${revealed ? pts : '—'}</span>`;
     els.answersList.append(item);
   });
+  els.hostAnswersList.innerHTML = '';
+  round.answers.forEach(([text], index) => {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'host-answer-button';
+    button.dataset.answerIndex = String(index);
+    button.textContent = `${index + 1}. ${text} — ${pointsForAnswer(index)} очков`;
+    button.addEventListener('click', () => revealHostAnswer(index));
+    item.append(button);
+    els.hostAnswersList.append(item);
+  });
+  updateHostAnswerButtons();
 }
 
 function renderStatus() {
@@ -220,6 +254,15 @@ function renderStatus() {
 
 function revealAllAnswers() { currentRound().answers.forEach((_, i) => state.revealedIndices.add(i)); renderBoard(); }
 
+function updateHostAnswerButtons() {
+  if (!els.hostAnswersList) return;
+  els.hostAnswersList.querySelectorAll('[data-answer-index]').forEach((button) => {
+    const index = Number(button.dataset.answerIndex);
+    const reverseTurnComplete = isReverseRound() && state.reverseAnswered.A && state.reverseAnswered.B;
+    button.disabled = !state.started || state.bigGame.active || reverseTurnComplete || (state.revealedIndices.has(index) && !isReverseRound());
+  });
+}
+
 function updateButtons() {
   const playing = state.started && !state.inSteal && !state.bigGame.active;
   const canSteal = state.started && state.inSteal;
@@ -231,6 +274,25 @@ function updateButtons() {
   els.passBtn.disabled = !playing || isReverseRound();
   els.stealBtn.disabled = !canSteal;
   els.nextRoundBtn.disabled = !state.started || !allRevealed || !hasNextRound || state.bigGame.active;
+  updateHostAnswerButtons();
+}
+
+function revealHostAnswer(answerIndex) {
+  if (!state.started || state.bigGame.active || (state.revealedIndices.has(answerIndex) && !isReverseRound())) return;
+  if (state.inSteal) {
+    const [text] = currentRound().answers[answerIndex];
+    state.revealedIndices.add(answerIndex);
+    state.roundPoints += pointsForAnswer(answerIndex);
+    renderBoard();
+    log(`Ведущий открыл «${text}» для перехвата.`, 'success');
+    awardRoundTo(state.activeTeam, true);
+    return;
+  }
+  if (isReverseRound()) {
+    applyReverseAnswer(answerIndex);
+    return;
+  }
+  handleCorrectAnswer(answerIndex);
 }
 
 function finishMainGame() {
@@ -293,7 +355,7 @@ function submitMainAnswer() {
   if (isReverseRound()) return submitReverseAnswer();
   const input = normalize(els.answerInput.value);
   if (!input) return log('Введите ответ.', 'error');
-  const idx = currentRound().answers.findIndex(([a]) => normalize(a) === input);
+  const idx = findAnswerIndex(currentRound().answers, input);
   if (idx === -1) return log('Ответ не найден на табло. Используйте «Промах».', 'error');
   handleCorrectAnswer(idx);
   els.answerInput.value = '';
@@ -304,7 +366,7 @@ function submitReverseAnswer() {
   const input = normalize(els.answerInput.value);
   if (!input) return log('Введите ответ команды.', 'error');
   if (state.reverseAnswered[team]) return log(`Команда ${team} уже ответила в этом раунде.`, 'error');
-  const idx = currentRound().answers.findIndex(([answer]) => normalize(answer) === input);
+  const idx = findAnswerIndex(currentRound().answers, input);
   state.reverseAnswered[team] = true;
   if (idx !== -1) {
     const [text] = currentRound().answers[idx];
@@ -315,6 +377,24 @@ function submitReverseAnswer() {
     renderBoard();
   } else log(`Команда ${team}: ответа нет на табло — 0 очков.`, 'error');
   els.answerInput.value = '';
+  completeReverseTurn(team);
+}
+
+function applyReverseAnswer(answerIndex) {
+  const team = state.activeTeam;
+  if (state.reverseAnswered[team]) return log(`Команда ${team} уже ответила в этом раунде.`, 'error');
+  const [text] = currentRound().answers[answerIndex];
+  const earned = pointsForAnswer(answerIndex);
+  state.reverseAnswered[team] = true;
+  state.roundScores[team] += earned;
+  state.totals[team] += earned;
+  state.revealedIndices.add(answerIndex);
+  log(`Ведущий засчитал команде ${team} ответ «${text}» (+${earned}).`, 'success');
+  renderBoard();
+  completeReverseTurn(team);
+}
+
+function completeReverseTurn(team) {
   if (!state.reverseAnswered[oppositeTeam(team)]) state.activeTeam = oppositeTeam(team);
   else {
     revealAllAnswers();
@@ -346,7 +426,7 @@ function passControl() {
 function resolveSteal() {
   const input = normalize(els.answerInput.value);
   if (!input) return log('Введите ответ на перехват.', 'error');
-  const idx = currentRound().answers.findIndex(([a]) => normalize(a) === input);
+  const idx = findAnswerIndex(currentRound().answers, input);
   if (idx !== -1 && !state.revealedIndices.has(idx)) {
     const [text] = currentRound().answers[idx];
     const scored = pointsForAnswer(idx);
@@ -372,7 +452,7 @@ function nextRound() {
 function startBigGame() {
   clearInterval(state.bigGame.timerId);
   bigGameQuestions = shuffleArray(bigGameQuestionBank).slice(0, 5);
-  state.bigGame = { active: true, team: state.bigGame.team, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 30, timerId: null };
+  state.bigGame = { active: true, team: state.bigGame.team, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 35, timerId: null };
   els.bigGameScore.textContent = '0';
   els.bigGamePlayer1Score.textContent = '0'; els.bigGamePlayer2Score.textContent = '0';
   els.bigGameFeedback.textContent = ''; els.bigGameInput.disabled = false;
@@ -397,7 +477,7 @@ function startSecondBigGameParticipant() {
 function beginBigGameParticipant() {
   const g = state.bigGame;
   g.questionIndex = 0;
-  g.secondsLeft = g.participant === 1 ? 30 : 35;
+  g.secondsLeft = g.participant === 1 ? 35 : 40;
   els.bigGameTime.textContent = String(g.secondsLeft);
   els.bigGameTeam.textContent = `Участник ${g.participant}: 5 вопросов за ${g.secondsLeft} секунд.`;
   showBigGameQuestion();
@@ -442,7 +522,7 @@ function finishBigGameParticipant() {
     els.bigGameInput.disabled = true; els.bigGameSubmitBtn.disabled = true;
     els.bigGameMicBtn.disabled = true; els.bigGameSpeakBtn.disabled = true;
     els.bigGameQuestion.textContent = 'Участник 1 завершил ответы.';
-    els.bigGameFeedback.textContent = 'Передайте ход. Участник 2 начнет свои 35 секунд после нажатия кнопки.';
+    els.bigGameFeedback.textContent = 'Передайте ход. Участник 2 начнет свои 40 секунд после нажатия кнопки.';
     els.bigGameSecondStartBtn.disabled = false; els.bigGameSecondStartBtn.hidden = false;
     log('Первый участник завершил раунд. Ожидается нажатие кнопки для старта второго участника.');
     return;
@@ -464,8 +544,9 @@ function submitBigGameAnswer() {
   const input = normalize(els.bigGameInput.value);
   if (!input) return log('Введите ответ для большой игры.', 'error');
   const questionIndex = g.questionIndex, q = bigGameQuestions[questionIndex];
-  const canonicalInput = canonicalBigGameAnswer(input);
-  const found = q.answers.find(([a]) => canonicalBigGameAnswer(a) === canonicalInput);
+  const canonicalInput = canonicalAnswer(input);
+  const foundIndex = findAnswerIndex(q.answers, input);
+  const found = foundIndex === -1 ? null : q.answers[foundIndex];
   const repeated = g.participant === 2 && g.firstAnswers.has(`${questionIndex}:${canonicalInput}`);
   if (g.participant === 1) g.firstAnswers.add(`${questionIndex}:${canonicalInput}`);
   const earned = found && !repeated ? found[1] : 0;
@@ -504,12 +585,13 @@ function resetGame() {
   state.started = false; state.inSteal = false; state.controllingTeam = 'A';
   state.totals = { A: 0, B: 0 }; state.roundScores = { A: 0, B: 0 }; state.revealedIndices = new Set();
   state.reverseAnswered = { A: false, B: false };
-  state.bigGame = { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 30, timerId: null };
+  state.bigGame = { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 35, timerId: null };
   els.question.textContent = 'Вопрос появится после старта игры';
-  els.answersList.innerHTML = ''; els.logList.innerHTML = '';
+  els.answersList.innerHTML = ''; els.hostAnswersList.innerHTML = ''; els.logList.innerHTML = '';
+  els.hostBoardDetails.open = false;
   els.bigGameWrap.hidden = true; els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
   els.bigGameInput.value = ''; els.bigGameScore.textContent = '0';
-  els.bigGameInput.disabled = false; els.bigGameTime.textContent = '30'; els.bigGameFeedback.textContent = '';
+  els.bigGameInput.disabled = false; els.bigGameTime.textContent = '35'; els.bigGameFeedback.textContent = '';
   els.bigGamePlayer1Score.textContent = '0'; els.bigGamePlayer2Score.textContent = '0';
   els.bigGameSecondStartBtn.disabled = true; els.bigGameSecondStartBtn.hidden = true;
   els.bigGameSpeakBtn.disabled = true;
@@ -561,6 +643,7 @@ async function loadQuestionBank() {
     }
     roundPools = questionData.rounds;
     bigGameQuestionBank = questionData.bigGameQuestions;
+    configureAnswerAliases(questionData.answerAliases);
     resetGame();
   } catch (error) {
     els.question.textContent = 'Не удалось загрузить questions.json. Запустите игру через start-game.bat.';
