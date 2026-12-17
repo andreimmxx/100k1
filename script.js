@@ -2,35 +2,43 @@ const rounds = [
   {
     type: 'classic',
     multiplier: 1,
-    question: 'Что люди чаще всего берут с собой в отпуск?',
-    answers: [['одежда', 33], ['деньги', 27], ['документы', 16], ['телефон', 10], ['аптечка', 8], ['книга', 6]]
+    question: 'Что человек проверяет перед выходом из дома?',
+    answers: [['ключи', 34], ['телефон', 26], ['кошелек', 17], ['дверь', 11], ['свет', 7], ['окна', 5]]
   },
   {
     type: 'classic',
     multiplier: 2,
-    question: 'Что чаще всего стоит на кухонном столе?',
-    answers: [['хлеб', 28], ['чашка', 22], ['тарелка', 18], ['соль', 14], ['фрукты', 10], ['чайник', 8]]
+    question: 'Что обычно берут с собой на пикник?',
+    answers: [['еду', 31], ['воду', 24], ['плед', 18], ['мяч', 12], ['посуду', 9], ['салфетки', 6]]
   },
   {
     type: 'classic',
     multiplier: 3,
-    question: 'Почему человек может опоздать на работу?',
-    answers: [['проспал', 35], ['пробки', 25], ['транспорт задержался', 16], ['плохая погода', 10], ['заболел', 8], ['сломался будильник', 6]]
+    question: 'Что может разбудить человека среди ночи?',
+    answers: [['шум', 32], ['будильник', 24], ['кошмар', 17], ['жажда', 12], ['ребенок', 9], ['соседи', 6]]
   },
   {
     type: 'reverse',
     multiplier: 1,
-    question: 'Назовите популярный домашний завтрак.',
-    answers: [['каша', 35], ['яичница', 25], ['бутерброд', 16], ['блинчики', 10], ['творог', 8], ['йогурт', 6]]
+    question: 'Что можно случайно найти в кармане старой куртки?',
+    answers: [['чек', 35], ['монету', 25], ['фантик', 16], ['билет', 10], ['пуговицу', 8], ['листок', 6]]
   }
 ];
 
 const bigGameQuestions = [
-  { question: 'Что люди делают сразу после звонка будильника?', answers: [['выключают', 41], ['встают', 27], ['дремлют', 18], ['смотрят телефон', 9], ['пьют воду', 5]] },
-  { question: 'Какой предмет чаще всего забывают дома?', answers: [['ключи', 39], ['телефон', 26], ['кошелек', 20], ['документы', 9], ['наушники', 6]] },
-  { question: 'Что берут с собой в кино?', answers: [['попкорн', 36], ['напиток', 29], ['деньги', 17], ['друга', 10], ['плед', 8]] },
-  { question: 'Что обычно стоит в прихожей?', answers: [['обувь', 34], ['вешалка', 26], ['зеркало', 18], ['зонт', 12], ['тумба', 10]] },
-  { question: 'За что хвалят ученика?', answers: [['оценки', 42], ['поведение', 24], ['старание', 16], ['помощь другим', 10], ['победу в олимпиаде', 8]] }
+  { question: 'Что обычно покупают к чаю?', answers: [['печенье', 38], ['торт', 25], ['конфеты', 19], ['пирог', 11], ['шоколад', 7]] },
+  { question: 'Какой звук слышно утром в городе?', answers: [['машины', 36], ['будильник', 24], ['птицы', 18], ['голоса', 13], ['трамвай', 9]] },
+  { question: 'Что люди делают в очереди?', answers: [['смотрят в телефон', 39], ['разговаривают', 24], ['ждут', 18], ['читают', 11], ['считают людей', 8]] },
+  { question: 'Что можно взять напрокат на отдыхе?', answers: [['велосипед', 34], ['лодку', 26], ['самокат', 19], ['лыжи', 13], ['палатку', 8]] },
+  { question: 'Какой подарок подходит почти на любой праздник?', answers: [['цветы', 35], ['книга', 24], ['сладости', 20], ['сертификат', 13], ['открытка', 8]] }
+];
+
+const superGameQuestions = [
+  { question: 'Назовите фрукт, который часто кладут в кашу.', answers: [['банан', 36], ['яблоко', 27], ['ягоды', 19], ['груша', 11], ['изюм', 7]] },
+  { question: 'Что люди обычно берут с собой в дорогу?', answers: [['воду', 33], ['телефон', 28], ['еду', 19], ['наушники', 12], ['книгу', 8]] },
+  { question: 'Назовите домашнее животное, которое любит спать.', answers: [['кошка', 42], ['собака', 28], ['хомяк', 14], ['кролик', 9], ['попугай', 7]] },
+  { question: 'Что можно увидеть на ночном небе?', answers: [['звезды', 39], ['луну', 31], ['облака', 14], ['самолет', 10], ['спутник', 6]] },
+  { question: 'Что обычно кладут в школьный рюкзак?', answers: [['тетради', 34], ['учебники', 29], ['пенал', 18], ['воду', 11], ['перекус', 8]] }
 ];
 
 const state = {
@@ -44,7 +52,8 @@ const state = {
   totals: { A: 0, B: 0 },
   roundScores: { A: 0, B: 0 },
   revealedIndices: new Set(),
-  bigGame: { active: false, team: null, questionIndex: 0, score: 0 }
+  bigGame: { active: false, team: null, questionIndex: 0, score: 0 },
+  superGame: { active: false, questionIndex: 0, score: 0, secondsLeft: 20, timerId: null }
 };
 
 const els = {
@@ -61,7 +70,15 @@ const els = {
   bigGameWrap: document.querySelector('#big-game'), bigGameTeam: document.querySelector('#big-game-team'),
   bigGameQuestion: document.querySelector('#big-game-question'), bigGameInput: document.querySelector('#big-game-input'),
   bigGameScore: document.querySelector('#big-game-score'), bigGameStartBtn: document.querySelector('#big-game-start-btn'),
-  bigGameSubmitBtn: document.querySelector('#big-game-submit-btn')
+  bigGameSubmitBtn: document.querySelector('#big-game-submit-btn'),
+  superGameWrap: document.querySelector('#super-game'),
+  superGameQuestion: document.querySelector('#super-game-question'),
+  superGameInput: document.querySelector('#super-game-input'),
+  superGameScore: document.querySelector('#super-game-score'),
+  superGameTime: document.querySelector('#super-game-time'),
+  superGameProgress: document.querySelector('#super-game-progress'),
+  superGameStartBtn: document.querySelector('#super-game-start-btn'),
+  superGameSubmitBtn: document.querySelector('#super-game-submit-btn')
 };
 
 els.roundTotal.textContent = String(rounds.length);
@@ -274,15 +291,80 @@ function submitBigGameAnswer() {
   els.bigGameQuestion.textContent = `Вопрос ${state.bigGame.questionIndex + 1}: ${nextQ.question}`;
 }
 
+function finishSuperGame() {
+  if (!state.superGame.active) return;
+  state.superGame.active = false;
+  clearInterval(state.superGame.timerId);
+  state.superGame.timerId = null;
+  els.superGameSubmitBtn.disabled = true;
+  els.superGameInput.disabled = true;
+  els.superGameStartBtn.disabled = false;
+  els.superGameStartBtn.textContent = 'Сыграть ещё раз';
+  const won = state.superGame.score >= 100;
+  els.superGameQuestion.textContent = `${state.superGame.questionIndex === 5 ? 'Все вопросы пройдены' : 'Время вышло'}! Набрано ${state.superGame.score} из 100. ${won ? 'Суперигра выиграна!' : 'Попробуйте ещё раз!'}`;
+  log(`Суперигра завершена: ${state.superGame.score} очков за ${state.superGame.questionIndex} вопросов.`, won ? 'success' : 'error');
+}
+
+function startSuperGame() {
+  clearInterval(state.superGame.timerId);
+  state.superGame = { active: true, questionIndex: 0, score: 0, secondsLeft: 20, timerId: null };
+  els.superGameStartBtn.disabled = true;
+  els.superGameStartBtn.textContent = 'Суперигра идёт…';
+  els.superGameSubmitBtn.disabled = false;
+  els.superGameInput.disabled = false;
+  els.superGameInput.value = '';
+  els.superGameInput.focus();
+  els.superGameScore.textContent = '0';
+  els.superGameTime.textContent = '20';
+  els.superGameProgress.textContent = '1 / 5';
+  els.superGameQuestion.textContent = `Вопрос 1: ${superGameQuestions[0].question}`;
+  log('Суперигра началась. Пять вопросов за 20 секунд!', 'success');
+  state.superGame.timerId = setInterval(() => {
+    state.superGame.secondsLeft -= 1;
+    els.superGameTime.textContent = String(state.superGame.secondsLeft);
+    if (state.superGame.secondsLeft <= 0) finishSuperGame();
+  }, 1000);
+}
+
+function submitSuperGameAnswer() {
+  if (!state.superGame.active) return;
+  const input = normalize(els.superGameInput.value);
+  if (!input) return log('Введите ответ для суперигры.', 'error');
+  const q = superGameQuestions[state.superGame.questionIndex];
+  const found = q.answers.find(([answer]) => normalize(answer) === input);
+  const earned = found ? found[1] : 0;
+  state.superGame.score += earned;
+  state.superGame.questionIndex += 1;
+  els.superGameScore.textContent = String(state.superGame.score);
+  els.superGameInput.value = '';
+  log(`Суперигра: «${input}» = ${earned} очков.`, earned > 0 ? 'success' : 'error');
+
+  if (state.superGame.questionIndex >= superGameQuestions.length) {
+    finishSuperGame();
+    return;
+  }
+  els.superGameProgress.textContent = `${state.superGame.questionIndex + 1} / 5`;
+  els.superGameQuestion.textContent = `Вопрос ${state.superGame.questionIndex + 1}: ${superGameQuestions[state.superGame.questionIndex].question}`;
+  els.superGameInput.focus();
+}
+
 function resetGame() {
+  clearInterval(state.superGame.timerId);
   state.roundIndex = 0; state.activeTeam = 'A'; state.strikeCount = 0; state.roundPoints = 0;
   state.started = false; state.inSteal = false; state.controllingTeam = 'A';
   state.totals = { A: 0, B: 0 }; state.roundScores = { A: 0, B: 0 }; state.revealedIndices = new Set();
   state.bigGame = { active: false, team: null, questionIndex: 0, score: 0 };
+  state.superGame = { active: false, questionIndex: 0, score: 0, secondsLeft: 20, timerId: null };
   els.question.textContent = 'Вопрос появится после старта игры';
   els.answersList.innerHTML = ''; els.logList.innerHTML = '';
   els.bigGameWrap.hidden = true; els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
   els.bigGameInput.value = ''; els.bigGameScore.textContent = '0';
+  els.superGameQuestion.textContent = 'Нажмите «Начать суперигру»';
+  els.superGameInput.value = ''; els.superGameInput.disabled = true;
+  els.superGameScore.textContent = '0'; els.superGameTime.textContent = '20';
+  els.superGameProgress.textContent = '0 / 5';
+  els.superGameStartBtn.disabled = false; els.superGameSubmitBtn.disabled = true;
+  els.superGameStartBtn.textContent = 'Начать суперигру';
   renderStatus(); updateButtons();
   log('Игра сброшена. Нажмите «Старт игры».');
 }
@@ -296,6 +378,8 @@ els.nextRoundBtn.addEventListener('click', nextRound);
 els.resetBtn.addEventListener('click', resetGame);
 els.bigGameStartBtn.addEventListener('click', startBigGame);
 els.bigGameSubmitBtn.addEventListener('click', submitBigGameAnswer);
+els.superGameStartBtn.addEventListener('click', startSuperGame);
+els.superGameSubmitBtn.addEventListener('click', submitSuperGameAnswer);
 els.answerInput.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   e.preventDefault();
@@ -303,6 +387,9 @@ els.answerInput.addEventListener('keydown', (e) => {
 });
 els.bigGameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !els.bigGameSubmitBtn.disabled) submitBigGameAnswer();
+});
+els.superGameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !els.superGameSubmitBtn.disabled) submitSuperGameAnswer();
 });
 
 resetGame();
