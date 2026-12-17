@@ -1,0 +1,35 @@
+{
+  "name": "100k1-desktop",
+  "version": "1.2.0",
+  "description": "100 к 1 — викторина для Windows",
+  "private": true,
+  "main": "windows-app/main.cjs",
+  "scripts": {
+    "dist:win": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.1",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "ru.codex.100k1",
+    "productName": "100 к 1",
+    "asar": true,
+    "files": [
+      "windows-app/main.cjs",
+      "index.html",
+      "script.js",
+      "style.css",
+      "questions.json",
+      "assets/**"
+    ],
+    "directories": {
+      "output": "windows-app/dist"
+    },
+    "win": {
+      "target": ["portable"],
+      "artifactName": "100k1.exe"
+    }
+  }
+}
+
