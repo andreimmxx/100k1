@@ -53,8 +53,8 @@ const state = {
   roundScores: { A: 0, B: 0 },
   revealedIndices: new Set(),
   reverseAnswered: { A: false, B: false },
-  bigGame: { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 25, timerId: null },
-  superGame: { active: false, questionIndex: 0, score: 0, secondsLeft: 25, timerId: null }
+  bigGame: { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 30, timerId: null },
+  superGame: { active: false, questionIndex: 0, score: 0, secondsLeft: 30, timerId: null }
 };
 
 const els = {
@@ -386,7 +386,7 @@ function nextRound() {
 
 function startBigGame() {
   clearInterval(state.bigGame.timerId);
-  state.bigGame = { active: true, team: state.bigGame.team, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 25, timerId: null };
+  state.bigGame = { active: true, team: state.bigGame.team, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 30, timerId: null };
   els.bigGameScore.textContent = '0';
   els.bigGamePlayer1Score.textContent = '0'; els.bigGamePlayer2Score.textContent = '0';
   els.bigGameFeedback.textContent = ''; els.bigGameInput.disabled = false;
@@ -411,7 +411,7 @@ function startSecondBigGameParticipant() {
 function beginBigGameParticipant() {
   const g = state.bigGame;
   g.questionIndex = 0;
-  g.secondsLeft = g.participant === 1 ? 25 : 30;
+  g.secondsLeft = g.participant === 1 ? 30 : 35;
   els.bigGameTime.textContent = String(g.secondsLeft);
   els.bigGameTeam.textContent = `Участник ${g.participant}: 5 вопросов за ${g.secondsLeft} секунд.`;
   showBigGameQuestion();
@@ -456,7 +456,7 @@ function finishBigGameParticipant() {
     els.bigGameInput.disabled = true; els.bigGameSubmitBtn.disabled = true;
     els.bigGameMicBtn.disabled = true; els.bigGameSpeakBtn.disabled = true;
     els.bigGameQuestion.textContent = 'Участник 1 завершил ответы.';
-    els.bigGameFeedback.textContent = 'Передайте ход. Участник 2 начнет свои 30 секунд после нажатия кнопки.';
+    els.bigGameFeedback.textContent = 'Передайте ход. Участник 2 начнет свои 35 секунд после нажатия кнопки.';
     els.bigGameSecondStartBtn.disabled = false; els.bigGameSecondStartBtn.hidden = false;
     log('Первый участник завершил раунд. Ожидается нажатие кнопки для старта второго участника.');
     return;
@@ -527,7 +527,7 @@ function finishSuperGame() {
 
 function startSuperGame() {
   clearInterval(state.superGame.timerId);
-  state.superGame = { active: true, questionIndex: 0, score: 0, secondsLeft: 25, timerId: null };
+  state.superGame = { active: true, questionIndex: 0, score: 0, secondsLeft: 30, timerId: null };
   els.superGameStartBtn.disabled = true;
   els.superGameStartBtn.textContent = 'Суперигра идёт…';
   els.superGameSubmitBtn.disabled = false;
@@ -536,12 +536,12 @@ function startSuperGame() {
   els.superGameInput.value = '';
   els.superGameInput.focus();
   els.superGameScore.textContent = '0';
-  els.superGameTime.textContent = '25';
+  els.superGameTime.textContent = '30';
   els.superGameProgress.textContent = '1 / 5';
   els.superGameQuestion.textContent = `Вопрос 1: ${superGameQuestions[0].question}`;
   els.superGameSpeakBtn.disabled = !speechOutputAvailable;
   speakQuestion(superGameQuestions[0].question);
-  log('Суперигра началась. Пять вопросов за 25 секунд!', 'success');
+  log('Суперигра началась. Пять вопросов за 30 секунд!', 'success');
   state.superGame.timerId = setInterval(() => {
     state.superGame.secondsLeft -= 1;
     els.superGameTime.textContent = String(state.superGame.secondsLeft);
@@ -582,18 +582,18 @@ function resetGame() {
   state.started = false; state.inSteal = false; state.controllingTeam = 'A';
   state.totals = { A: 0, B: 0 }; state.roundScores = { A: 0, B: 0 }; state.revealedIndices = new Set();
   state.reverseAnswered = { A: false, B: false };
-  state.bigGame = { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 25, timerId: null };
-  state.superGame = { active: false, questionIndex: 0, score: 0, secondsLeft: 25, timerId: null };
+  state.bigGame = { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 30, timerId: null };
+  state.superGame = { active: false, questionIndex: 0, score: 0, secondsLeft: 30, timerId: null };
   els.question.textContent = 'Вопрос появится после старта игры';
   els.answersList.innerHTML = ''; els.logList.innerHTML = '';
   els.bigGameWrap.hidden = true; els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
   els.bigGameInput.value = ''; els.bigGameScore.textContent = '0';
-  els.bigGameInput.disabled = false; els.bigGameTime.textContent = '25'; els.bigGameFeedback.textContent = '';
+  els.bigGameInput.disabled = false; els.bigGameTime.textContent = '30'; els.bigGameFeedback.textContent = '';
   els.bigGamePlayer1Score.textContent = '0'; els.bigGamePlayer2Score.textContent = '0';
   els.bigGameSecondStartBtn.disabled = true; els.bigGameSecondStartBtn.hidden = true;
   els.superGameQuestion.textContent = 'Нажмите «Начать суперигру»';
   els.superGameInput.value = ''; els.superGameInput.disabled = true;
-  els.superGameScore.textContent = '0'; els.superGameTime.textContent = '25';
+  els.superGameScore.textContent = '0'; els.superGameTime.textContent = '30';
   els.superGameProgress.textContent = '0 / 5';
   els.superGameStartBtn.disabled = false; els.superGameSubmitBtn.disabled = true;
   els.superGameMicBtn.disabled = true;
