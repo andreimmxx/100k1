@@ -9,12 +9,14 @@ const files = new Map([
   ['/', 'index.html'],
   ['/index.html', 'index.html'],
   ['/script.js', 'script.js'],
-  ['/style.css', 'style.css']
+  ['/style.css', 'style.css'],
+  ['/questions.json', 'questions.json']
 ]);
 const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8'
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8'
 };
 
 const server = http.createServer((request, response) => {
@@ -74,3 +76,4 @@ function listenOnAvailablePort(index = 0) {
 }
 
 listenOnAvailablePort();
+
