@@ -69,10 +69,12 @@ const els = {
   nextRoundBtn: document.querySelector('#next-round-btn'), resetBtn: document.querySelector('#reset-btn'),
   bigGameWrap: document.querySelector('#big-game'), bigGameTeam: document.querySelector('#big-game-team'),
   bigGameQuestion: document.querySelector('#big-game-question'), bigGameInput: document.querySelector('#big-game-input'),
+  bigGameSpeakBtn: document.querySelector('#big-game-speak-btn'),
   bigGameScore: document.querySelector('#big-game-score'), bigGameStartBtn: document.querySelector('#big-game-start-btn'),
   bigGameMicBtn: document.querySelector('#big-game-mic-btn'), bigGameSubmitBtn: document.querySelector('#big-game-submit-btn'),
   superGameWrap: document.querySelector('#super-game'),
   superGameQuestion: document.querySelector('#super-game-question'),
+  superGameSpeakBtn: document.querySelector('#super-game-speak-btn'),
   superGameInput: document.querySelector('#super-game-input'),
   superGameScore: document.querySelector('#super-game-score'),
   superGameTime: document.querySelector('#super-game-time'),
@@ -84,6 +86,8 @@ const els = {
 
 let activeRecognition = null;
 let activeRecognitionInput = null;
+let pendingQuestionSpeech = null;
+const speechOutputAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
 els.roundTotal.textContent = String(rounds.length);
 
@@ -105,6 +109,22 @@ function stopVoiceRecognition(input) {
   } catch {
     // The recognizer may already have ended while its final event is pending.
   }
+}
+
+function speakQuestion(text) {
+  if (!speechOutputAvailable || !text) return;
+  pendingQuestionSpeech = text;
+  if (activeRecognition) return;
+
+  const question = pendingQuestionSpeech;
+  pendingQuestionSpeech = null;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(question);
+  utterance.lang = 'ru-RU';
+  utterance.rate = 1;
+  const russianVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('ru'));
+  if (russianVoice) utterance.voice = russianVoice;
+  window.speechSynthesis.speak(utterance);
 }
 
 function listenForAnswer(input, button, submitAnswer, isGameActive) {
@@ -160,6 +180,7 @@ function listenForAnswer(input, button, submitAnswer, isGameActive) {
     }
     button.textContent = '🎙 Ответить голосом';
     button.disabled = !isGameActive();
+    if (pendingQuestionSpeech && !activeRecognition) speakQuestion(pendingQuestionSpeech);
   };
 
   try {
@@ -340,8 +361,10 @@ function startBigGame() {
   els.bigGameScore.textContent = '0';
   els.bigGameStartBtn.disabled = true;
   els.bigGameMicBtn.disabled = false;
+  els.bigGameSpeakBtn.disabled = !speechOutputAvailable;
   els.bigGameSubmitBtn.disabled = false;
   els.bigGameQuestion.textContent = `Вопрос 1: ${bigGameQuestions[0].question}`;
+  speakQuestion(bigGameQuestions[0].question);
   log('Большая игра началась. Дайте 5 ответов.', 'success');
 }
 
@@ -361,7 +384,9 @@ function submitBigGameAnswer() {
   if (state.bigGame.questionIndex >= bigGameQuestions.length) {
     state.bigGame.active = false;
     els.bigGameMicBtn.disabled = true;
+    els.bigGameSpeakBtn.disabled = true;
     els.bigGameSubmitBtn.disabled = true;
+    window.speechSynthesis?.cancel();
     const win = state.bigGame.score >= 200;
     els.bigGameQuestion.textContent = win
       ? `Финиш! Набрано ${state.bigGame.score}. Приз в большой игре выигран!`
@@ -372,6 +397,7 @@ function submitBigGameAnswer() {
 
   const nextQ = bigGameQuestions[state.bigGame.questionIndex];
   els.bigGameQuestion.textContent = `Вопрос ${state.bigGame.questionIndex + 1}: ${nextQ.question}`;
+  speakQuestion(nextQ.question);
 }
 
 function finishSuperGame() {
@@ -379,8 +405,11 @@ function finishSuperGame() {
   state.superGame.active = false;
   clearInterval(state.superGame.timerId);
   state.superGame.timerId = null;
+  pendingQuestionSpeech = null;
+  window.speechSynthesis?.cancel();
   stopVoiceRecognition(els.superGameInput);
   els.superGameMicBtn.disabled = true;
+  els.superGameSpeakBtn.disabled = true;
   els.superGameSubmitBtn.disabled = true;
   els.superGameInput.disabled = true;
   els.superGameStartBtn.disabled = false;
@@ -404,6 +433,8 @@ function startSuperGame() {
   els.superGameTime.textContent = '20';
   els.superGameProgress.textContent = '1 / 5';
   els.superGameQuestion.textContent = `Вопрос 1: ${superGameQuestions[0].question}`;
+  els.superGameSpeakBtn.disabled = !speechOutputAvailable;
+  speakQuestion(superGameQuestions[0].question);
   log('Суперигра началась. Пять вопросов за 20 секунд!', 'success');
   state.superGame.timerId = setInterval(() => {
     state.superGame.secondsLeft -= 1;
@@ -431,10 +462,13 @@ function submitSuperGameAnswer() {
   }
   els.superGameProgress.textContent = `${state.superGame.questionIndex + 1} / 5`;
   els.superGameQuestion.textContent = `Вопрос ${state.superGame.questionIndex + 1}: ${superGameQuestions[state.superGame.questionIndex].question}`;
+  speakQuestion(superGameQuestions[state.superGame.questionIndex].question);
   els.superGameInput.focus();
 }
 
 function resetGame() {
+  pendingQuestionSpeech = null;
+  window.speechSynthesis?.cancel();
   stopVoiceRecognition();
   clearInterval(state.superGame.timerId);
   state.roundIndex = 0; state.activeTeam = 'A'; state.strikeCount = 0; state.roundPoints = 0;
@@ -452,6 +486,7 @@ function resetGame() {
   els.superGameProgress.textContent = '0 / 5';
   els.superGameStartBtn.disabled = false; els.superGameSubmitBtn.disabled = true;
   els.superGameMicBtn.disabled = true;
+  els.bigGameSpeakBtn.disabled = true; els.superGameSpeakBtn.disabled = true;
   els.superGameStartBtn.textContent = 'Начать суперигру';
   renderStatus(); updateButtons();
   log('Игра сброшена. Нажмите «Старт игры».');
@@ -466,6 +501,7 @@ els.nextRoundBtn.addEventListener('click', nextRound);
 els.resetBtn.addEventListener('click', resetGame);
 els.bigGameStartBtn.addEventListener('click', startBigGame);
 els.bigGameSubmitBtn.addEventListener('click', submitBigGameAnswer);
+els.bigGameSpeakBtn.addEventListener('click', () => speakQuestion(els.bigGameQuestion.textContent.replace(/^Вопрос \d+: /, '')));
 els.bigGameMicBtn.addEventListener('click', () => listenForAnswer(
   els.bigGameInput,
   els.bigGameMicBtn,
@@ -474,6 +510,7 @@ els.bigGameMicBtn.addEventListener('click', () => listenForAnswer(
 ));
 els.superGameStartBtn.addEventListener('click', startSuperGame);
 els.superGameSubmitBtn.addEventListener('click', submitSuperGameAnswer);
+els.superGameSpeakBtn.addEventListener('click', () => speakQuestion(els.superGameQuestion.textContent.replace(/^Вопрос \d+: /, '')));
 els.superGameMicBtn.addEventListener('click', () => listenForAnswer(
   els.superGameInput,
   els.superGameMicBtn,
@@ -493,4 +530,3 @@ els.superGameInput.addEventListener('keydown', (e) => {
 });
 
 resetGame();
-
