@@ -115,6 +115,8 @@ h1 {
 }
 
 .answer-card {
+  width: 100%;
+  text-align: left;
   border: 1px solid #4f679a;
   border-radius: 12px;
   min-height: 56px;
@@ -182,20 +184,11 @@ h1 {
   padding: 0;
 }
 
-.host-answer-button {
-  width: 100%;
-  text-align: left;
-  background: #243659;
-}
-
-.host-answer-button.hidden {
-  color: var(--muted);
-  letter-spacing: 0.12em;
-}
-
-.host-answer-button.revealed {
+#host-answers-list li {
+  padding: 9px 11px;
+  border-radius: 8px;
   color: #ffd37a;
-  background: linear-gradient(90deg, #213355, #243a60);
+  background: #243659;
 }
 
 .controls,
