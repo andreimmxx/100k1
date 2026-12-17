@@ -70,16 +70,20 @@ const els = {
   bigGameWrap: document.querySelector('#big-game'), bigGameTeam: document.querySelector('#big-game-team'),
   bigGameQuestion: document.querySelector('#big-game-question'), bigGameInput: document.querySelector('#big-game-input'),
   bigGameScore: document.querySelector('#big-game-score'), bigGameStartBtn: document.querySelector('#big-game-start-btn'),
-  bigGameSubmitBtn: document.querySelector('#big-game-submit-btn'),
+  bigGameMicBtn: document.querySelector('#big-game-mic-btn'), bigGameSubmitBtn: document.querySelector('#big-game-submit-btn'),
   superGameWrap: document.querySelector('#super-game'),
   superGameQuestion: document.querySelector('#super-game-question'),
   superGameInput: document.querySelector('#super-game-input'),
   superGameScore: document.querySelector('#super-game-score'),
   superGameTime: document.querySelector('#super-game-time'),
   superGameProgress: document.querySelector('#super-game-progress'),
+  superGameMicBtn: document.querySelector('#super-game-mic-btn'),
   superGameStartBtn: document.querySelector('#super-game-start-btn'),
   superGameSubmitBtn: document.querySelector('#super-game-submit-btn')
 };
+
+let activeRecognition = null;
+let activeRecognitionInput = null;
 
 els.roundTotal.textContent = String(rounds.length);
 
@@ -92,6 +96,71 @@ function log(message, type = '') {
   li.className = `log-entry ${type}`.trim();
   li.textContent = message;
   els.logList.prepend(li);
+}
+
+function stopVoiceRecognition(input) {
+  if (!activeRecognition || (input && activeRecognitionInput !== input)) return;
+  try {
+    activeRecognition.stop();
+  } catch {
+    // The recognizer may already have ended while its final event is pending.
+  }
+}
+
+function listenForAnswer(input, button, submitAnswer, isGameActive) {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) {
+    return log('Голосовой ввод не поддерживается этим браузером. Используйте Chrome или введите ответ вручную.', 'error');
+  }
+  if (activeRecognition) activeRecognition.stop();
+
+  const recognition = new Recognition();
+  activeRecognition = recognition;
+  activeRecognitionInput = input;
+  recognition.lang = 'ru-RU';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  button.disabled = true;
+  button.textContent = 'Слушаю…';
+
+  recognition.onresult = (event) => {
+    const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+    if (!transcript) {
+      log('Не удалось распознать ответ. Попробуйте ещё раз или введите его вручную.', 'error');
+      return;
+    }
+    input.value = transcript;
+    submitAnswer();
+  };
+  recognition.onerror = (event) => {
+    const messages = {
+      'not-allowed': 'Разрешите доступ к микрофону в настройках браузера.',
+      'service-not-allowed': 'Браузер не разрешил распознавание речи.',
+      'audio-capture': 'Микрофон не найден или недоступен.',
+      'no-speech': 'Речь не услышана. Нажмите микрофон и попробуйте ещё раз.',
+      network: 'Сервис распознавания речи недоступен. Можно ввести ответ вручную.'
+    };
+    if (event.error !== 'aborted') log(messages[event.error] || 'Не удалось распознать речь. Попробуйте ещё раз.', 'error');
+  };
+  recognition.onend = () => {
+    if (activeRecognition === recognition) {
+      activeRecognition = null;
+      activeRecognitionInput = null;
+    }
+    button.textContent = '🎙 Ответить голосом';
+    button.disabled = !isGameActive();
+  };
+
+  try {
+    recognition.start();
+  } catch {
+    activeRecognition = null;
+    activeRecognitionInput = null;
+    button.textContent = '🎙 Ответить голосом';
+    button.disabled = !isGameActive();
+    log('Не удалось включить микрофон. Проверьте разрешения браузера.', 'error');
+  }
 }
 
 function isReverseRound() { return currentRound().type === 'reverse'; }
@@ -153,6 +222,7 @@ function finishMainGame() {
   els.bigGameWrap.hidden = false;
   els.bigGameTeam.textContent = `Играет Команда ${winner}. Нужно набрать 200 очков.`;
   els.bigGameStartBtn.disabled = false;
+  els.bigGameMicBtn.disabled = true;
   els.bigGameSubmitBtn.disabled = true;
   els.submitBtn.disabled = true;
   els.strikeBtn.disabled = true;
@@ -259,12 +329,14 @@ function startBigGame() {
   state.bigGame.score = 0;
   els.bigGameScore.textContent = '0';
   els.bigGameStartBtn.disabled = true;
+  els.bigGameMicBtn.disabled = false;
   els.bigGameSubmitBtn.disabled = false;
   els.bigGameQuestion.textContent = `Вопрос 1: ${bigGameQuestions[0].question}`;
   log('Большая игра началась. Дайте 5 ответов.', 'success');
 }
 
 function submitBigGameAnswer() {
+  if (!state.bigGame.active) return;
   const input = normalize(els.bigGameInput.value);
   if (!input) return log('Введите ответ для большой игры.', 'error');
   const q = bigGameQuestions[state.bigGame.questionIndex];
@@ -278,6 +350,7 @@ function submitBigGameAnswer() {
 
   if (state.bigGame.questionIndex >= bigGameQuestions.length) {
     state.bigGame.active = false;
+    els.bigGameMicBtn.disabled = true;
     els.bigGameSubmitBtn.disabled = true;
     const win = state.bigGame.score >= 200;
     els.bigGameQuestion.textContent = win
@@ -296,6 +369,8 @@ function finishSuperGame() {
   state.superGame.active = false;
   clearInterval(state.superGame.timerId);
   state.superGame.timerId = null;
+  stopVoiceRecognition(els.superGameInput);
+  els.superGameMicBtn.disabled = true;
   els.superGameSubmitBtn.disabled = true;
   els.superGameInput.disabled = true;
   els.superGameStartBtn.disabled = false;
@@ -311,6 +386,7 @@ function startSuperGame() {
   els.superGameStartBtn.disabled = true;
   els.superGameStartBtn.textContent = 'Суперигра идёт…';
   els.superGameSubmitBtn.disabled = false;
+  els.superGameMicBtn.disabled = false;
   els.superGameInput.disabled = false;
   els.superGameInput.value = '';
   els.superGameInput.focus();
@@ -349,6 +425,7 @@ function submitSuperGameAnswer() {
 }
 
 function resetGame() {
+  stopVoiceRecognition();
   clearInterval(state.superGame.timerId);
   state.roundIndex = 0; state.activeTeam = 'A'; state.strikeCount = 0; state.roundPoints = 0;
   state.started = false; state.inSteal = false; state.controllingTeam = 'A';
@@ -364,6 +441,7 @@ function resetGame() {
   els.superGameScore.textContent = '0'; els.superGameTime.textContent = '20';
   els.superGameProgress.textContent = '0 / 5';
   els.superGameStartBtn.disabled = false; els.superGameSubmitBtn.disabled = true;
+  els.superGameMicBtn.disabled = true;
   els.superGameStartBtn.textContent = 'Начать суперигру';
   renderStatus(); updateButtons();
   log('Игра сброшена. Нажмите «Старт игры».');
@@ -378,8 +456,20 @@ els.nextRoundBtn.addEventListener('click', nextRound);
 els.resetBtn.addEventListener('click', resetGame);
 els.bigGameStartBtn.addEventListener('click', startBigGame);
 els.bigGameSubmitBtn.addEventListener('click', submitBigGameAnswer);
+els.bigGameMicBtn.addEventListener('click', () => listenForAnswer(
+  els.bigGameInput,
+  els.bigGameMicBtn,
+  submitBigGameAnswer,
+  () => state.bigGame.active
+));
 els.superGameStartBtn.addEventListener('click', startSuperGame);
 els.superGameSubmitBtn.addEventListener('click', submitSuperGameAnswer);
+els.superGameMicBtn.addEventListener('click', () => listenForAnswer(
+  els.superGameInput,
+  els.superGameMicBtn,
+  submitSuperGameAnswer,
+  () => state.superGame.active
+));
 els.answerInput.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   e.preventDefault();
