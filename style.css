@@ -215,6 +215,15 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.mic-btn {
+  background: linear-gradient(90deg, #168c78, #1d766c);
+  color: #f1fffc;
+}
+
+.mic-btn:hover:not(:disabled) {
+  background: linear-gradient(90deg, #1ca58d, #218b7e);
+}
+
 #start-btn,
 #next-round-btn,
 #big-game-start-btn,
