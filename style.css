@@ -237,6 +237,7 @@ button:disabled {
 #start-btn,
 #next-round-btn,
 #big-game-start-btn,
+#big-game-player2-start-btn,
 #super-game-start-btn {
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
   color: #201500;
