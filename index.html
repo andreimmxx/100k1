@@ -13,6 +13,17 @@
         <p class="subtitle">Игра по правилам телеверсии</p>
       </header>
 
+      <section class="music-panel" aria-label="Фоновая музыка">
+        <audio id="game-music" src="assets/bgm/SunsetWalk.ogg" loop preload="auto"></audio>
+        <label class="music-toggle"><input id="music-enabled" type="checkbox" checked />
+          <span>♫ Музыка</span>
+        </label>
+        <label class="music-volume-label" for="music-volume">Громкость</label>
+        <input id="music-volume" type="range" min="0" max="35" value="12" aria-label="Громкость музыки" />
+        <output id="music-volume-value" for="music-volume">12%</output>
+        <span class="music-credit">Sunset Walk · KiluaBoy · CC0</span>
+      </section>
+
       <section class="scoreboard">
         <article class="team team-a" aria-live="polite">
           <h2>Команда А</h2>
