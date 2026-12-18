@@ -1,9 +1,109 @@
 name: Build and release Windows and Android apps
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - codex/-100-1
+    paths:
+      - '.github/workflows/windows-release.yml'
+      - 'index.html'
+      - 'script.js'
+      - 'style.css'
+      - 'questions.json'
+      - 'questions-extra.json'
+      - 'capacitor.config.json'
+      - 'mobile/**'
+      - 'assets/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'windows-app/**'
 
 permissions:
   contents: write
 
-jobs: {}
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Build portable desktop executable and publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = Join-Path $env:RUNNER_TEMP '100k1-source'
+          $nodeZip = Join-Path $env:RUNNER_TEMP 'node.zip'
+          $nodeHome = Join-Path $env:RUNNER_TEMP 'node-v26.15.0-win-x64'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+
+          $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:GH_TOKEN"))
+          git -c "http.extraheader=AUTHORIZATION: basic $basic" clone --depth 1 --branch 'codex/-100-1' 'https://github.com/andreimmxx/100k1.git' $repo
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to check out the source repository.' }
+
+          Invoke-WebRequest 'https://nodejs.org/dist/v26.15.0/node-v26.15.0-win-x64.zip' -OutFile $nodeZip
+          Expand-Archive -LiteralPath $nodeZip -DestinationPath $env:RUNNER_TEMP -Force
+          $env:PATH = "$nodeHome;$env:PATH"
+          Push-Location $repo
+          try {
+            npm ci --no-audit --no-fund
+            if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
+            npm run dist:win
+            if ($LASTEXITCODE -ne 0) { throw 'Windows desktop build failed.' }
+          } finally { Pop-Location }
+
+          $tag = "windows-v1.$env:RUN_NUMBER"
+          $releaseBody = @{ tag_name = $tag; name = "100 к 1 для Windows $tag"; generate_release_notes = $true } | ConvertTo-Json
+          $release = Invoke-RestMethod -Method Post -Uri 'https://api.github.com/repos/andreimmxx/100k1/releases' -Headers $headers -ContentType 'application/json' -Body $releaseBody
+          $uploadUrl = $release.upload_url.Split('{')[0] + '?name=100k1.exe'
+          Invoke-RestMethod -Method Post -Uri $uploadUrl -Headers $headers -ContentType 'application/octet-stream' -InFile (Join-Path $repo 'windows-app/dist/100k1.exe') | Out-Null
+
+  android:
+    runs-on: ubuntu-latest
+    needs: release
+    steps:
+      - name: Build Android APK and attach it to the Windows release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          repo="$RUNNER_TEMP/100k1-source"
+          node_archive="$RUNNER_TEMP/node.tar.xz"
+          sdk_archive="$RUNNER_TEMP/android-tools.zip"
+          sdk_root="$RUNNER_TEMP/android-sdk"
+          headers="$RUNNER_TEMP/github-headers.json"
+
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            clone --depth 1 --branch 'codex/-100-1' 'https://github.com/andreimmxx/100k1.git' "$repo"
+          curl -fsSL 'https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz' -o "$node_archive"
+          mkdir -p "$RUNNER_TEMP/node"
+          tar -xJf "$node_archive" -C "$RUNNER_TEMP/node" --strip-components=1
+          export PATH="$RUNNER_TEMP/node/bin:$PATH"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export ANDROID_HOME="$sdk_root"
+          export ANDROID_SDK_ROOT="$sdk_root"
+          mkdir -p "$sdk_root/cmdline-tools/latest"
+          curl -fsSL 'https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip' -o "$sdk_archive"
+          unzip -q "$sdk_archive" -d "$sdk_root/cmdline-tools/latest-tmp"
+          mv "$sdk_root/cmdline-tools/latest-tmp/cmdline-tools/"* "$sdk_root/cmdline-tools/latest/"
+          rm -rf "$sdk_root/cmdline-tools/latest-tmp"
+          export PATH="$sdk_root/cmdline-tools/latest/bin:$sdk_root/platform-tools:$PATH"
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+
+          cd "$repo"
+          npm ci --no-audit --no-fund
+          npm run build:android-web
+          npx cap add android
+          node mobile/build-apk.mjs
+
+          tag="windows-v1.$RUN_NUMBER"
+          release="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/andreimmxx/100k1/releases/tags/$tag")"
+          upload_url="$(printf '%s' "$release" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).upload_url.split('{')[0]+'?name=100k1-android.apk'))")"
+          curl -fsSL -X POST "$upload_url" -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' -H 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @android/app/build/outputs/apk/debug/app-debug.apk >/dev/null
