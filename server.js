@@ -11,6 +11,7 @@ const files = new Map([
   ['/script.js', 'script.js'],
   ['/style.css', 'style.css'],
   ['/questions.json', 'questions.json'],
+  ['/questions-extra.json', 'questions-extra.json'],
   ['/assets/bgm/SunsetWalk.ogg', 'assets/bgm/SunsetWalk.ogg']
 ]);
 const contentTypes = {
@@ -78,4 +79,3 @@ function listenOnAvailablePort(index = 0) {
 }
 
 listenOnAvailablePort();
-
