@@ -18,6 +18,7 @@ const allowedFiles = new Map([
   ['/script.js', 'script.js'],
   ['/style.css', 'style.css'],
   ['/questions.json', 'questions.json'],
+  ['/questions-extra.json', 'questions-extra.json'],
   ['/assets/bgm/SunsetWalk.ogg', 'assets/bgm/SunsetWalk.ogg'],
 ]);
 
@@ -108,4 +109,3 @@ app.whenReady().then(createGameWindow).catch((error) => {
 
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => localServer?.close());
-
