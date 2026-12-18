@@ -8,7 +8,10 @@ Install Node.js 24 or newer, then run `build-windows.ps1` in PowerShell. The exe
 
 The portable executable can be launched directly. The in-app browser window provides game controls, voice input, and music volume settings. Microphone access is granted only to the game's local window.
 
+## Android
+
+Android uses Capacitor with native Russian speech recognition. Run `npm run build:android` on a machine with the Android SDK and Java 21; the debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ## Release
 
-Pushing changes to the game or this directory on the default branch starts the Windows build and publishes the executable as a GitHub Release. The release workflow needs GitHub Actions enabled and permission to write releases.
-
+Pushing changes to the game or app sources on the default branch builds both apps and publishes the `.exe` and `.apk` to the same GitHub Release.
