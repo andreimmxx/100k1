@@ -43,7 +43,7 @@ const els = {
 let activeRecognition = null;
 let activeRecognitionInput = null;
 let pendingQuestionSpeech = null;
-const speechOutputAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+const speechOutputAvailable = Boolean(window.NativeTextToSpeech) || ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window);
 let gameMusicActive = false;
 
 const musicPreference = (() => {
@@ -159,6 +159,14 @@ function speakQuestion(text) {
 
   const question = pendingQuestionSpeech;
   pendingQuestionSpeech = null;
+  if (window.NativeTextToSpeech) {
+    window.NativeTextToSpeech.stop().catch(() => {}).finally(() => {
+      window.NativeTextToSpeech.speak({ text: question, lang: 'ru-RU', rate: 1, pitch: 1, volume: 1 }).catch((error) => {
+        log(`Не удалось озвучить вопрос: ${error.message || 'проверьте синтез речи Android.'}`, 'error');
+      });
+    });
+    return;
+  }
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(question);
   utterance.lang = 'ru-RU';
@@ -166,6 +174,11 @@ function speakQuestion(text) {
   const russianVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('ru'));
   if (russianVoice) utterance.voice = russianVoice;
   window.speechSynthesis.speak(utterance);
+}
+
+function cancelQuestionSpeech() {
+  if (window.NativeTextToSpeech) window.NativeTextToSpeech.stop().catch(() => {});
+  window.speechSynthesis?.cancel();
 }
 
 function listenForAnswer(input, button, submitAnswer, isGameActive, isCurrentPrompt = isGameActive) {
@@ -590,7 +603,7 @@ function finishBigGameParticipant() {
   if (g.participant === 1) {
     g.participant = 2;
     g.waitingForSecondParticipant = true;
-    pendingQuestionSpeech = null; window.speechSynthesis?.cancel();
+    pendingQuestionSpeech = null; cancelQuestionSpeech();
     stopVoiceRecognition(els.bigGameInput);
     els.bigGameInput.disabled = true; els.bigGameSubmitBtn.disabled = true;
     els.bigGameMicBtn.disabled = true; els.bigGameSpeakBtn.disabled = true;
@@ -606,7 +619,7 @@ function finishBigGameParticipant() {
   stopVoiceRecognition(els.bigGameInput);
   els.bigGameMicBtn.disabled = true; els.bigGameSpeakBtn.disabled = true;
   els.bigGameSubmitBtn.disabled = true; els.bigGameInput.disabled = true;
-  window.speechSynthesis?.cancel();
+  cancelQuestionSpeech();
   const win = g.score >= 200;
   els.bigGameQuestion.textContent = `Финиш! Общий результат: ${g.score} из 200. ${win ? 'Приз в большой игре выигран!' : 'До 200 очков не хватило.'}`;
   els.bigGameFeedback.textContent = '';
@@ -653,7 +666,7 @@ function resetGame() {
   gameMusicActive = false;
   updateGameMusic();
   pendingQuestionSpeech = null;
-  window.speechSynthesis?.cancel();
+  cancelQuestionSpeech();
   stopVoiceRecognition();
   clearInterval(state.bigGame.timerId);
   prepareRoundQuestions();
@@ -665,7 +678,7 @@ function resetGame() {
   state.bigGame = { active: false, team: null, participant: 1, questionIndex: 0, score: 0, participantScores: [0, 0], firstAnswers: new Set(), waitingForSecondParticipant: false, secondsLeft: 35, timerId: null };
   els.question.textContent = 'Вопрос появится после старта игры';
   els.answersList.innerHTML = ''; els.hostAnswersList.innerHTML = ''; els.logList.innerHTML = '';
-  els.hostBoardDetails.open = true;
+  els.hostBoardDetails.open = false;
   els.bigGameWrap.hidden = true; els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
   els.bigGameInput.value = ''; els.bigGameScore.textContent = '0';
   els.bigGameInput.disabled = false; els.bigGameTime.textContent = '35'; els.bigGameFeedback.textContent = '';
@@ -718,11 +731,11 @@ async function loadQuestionBank() {
     if (!Array.isArray(questionData.rounds) || questionData.rounds.length !== 4 || questionData.rounds.some((round) => !Array.isArray(round.questions) || round.questions.length < 5)) {
       throw new Error('В questions.json должны быть четыре набора минимум по пять вопросов.');
     }
-    if (!Array.isArray(extraData.rounds) || extraData.rounds.length !== 4 || extraData.rounds.some((round) => !Array.isArray(round.questions) || round.questions.length < 15)) {
-      throw new Error('В questions-extra.json должно быть по 15 новых вопросов для каждого раунда.');
+    if (!Array.isArray(extraData.rounds) || extraData.rounds.length !== 4 || extraData.rounds.some((round) => !Array.isArray(round.questions) || round.questions.length < 25)) {
+      throw new Error('В questions-extra.json должно быть по 25 дополнительных вопросов для каждого раунда.');
     }
-    if (!Array.isArray(questionData.bigGameQuestions) || questionData.bigGameQuestions.length < 5 || !Array.isArray(extraData.bigGameQuestions) || extraData.bigGameQuestions.length < 15) {
-      throw new Error('В questions.json должно быть минимум пять вопросов большой игры.');
+    if (!Array.isArray(questionData.bigGameQuestions) || questionData.bigGameQuestions.length < 5 || !Array.isArray(extraData.bigGameQuestions) || extraData.bigGameQuestions.length < 25) {
+      throw new Error('В questions-extra.json должно быть 25 дополнительных вопросов большой игры.');
     }
     roundPools = questionData.rounds.map((round, index) => ({
       ...round,
