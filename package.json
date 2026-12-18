@@ -5,9 +5,16 @@
   "private": true,
   "main": "windows-app/main.cjs",
   "scripts": {
-    "dist:win": "electron-builder --win portable --x64"
+    "dist:win": "electron-builder --win portable --x64",
+    "build:android-web": "node mobile/prepare-android.mjs",
+    "build:android": "npm run build:android-web && npx cap add android && node mobile/build-apk.mjs"
   },
   "devDependencies": {
+    "@capacitor-community/speech-recognition": "9.0.0",
+    "@capacitor/android": "9.2.0",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "esbuild": "0.28.2",
     "electron": "45.8.1",
     "electron-builder": "26.18.1"
   },
@@ -21,6 +28,7 @@
       "script.js",
       "style.css",
       "questions.json",
+      "questions-extra.json",
       "assets/**"
     ],
     "directories": {
@@ -32,4 +40,3 @@
     }
   }
 }
-
