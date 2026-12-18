@@ -10,7 +10,7 @@ The portable executable can be launched directly. The in-app browser window prov
 
 ## Android
 
-Android uses Capacitor with native Russian speech recognition. Run `npm run build:android` on a machine with the Android SDK and Java 21; the debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+Android uses Capacitor with native Russian speech recognition and text-to-speech for reading the Big Game questions. Run `npm run build:android` on a machine with the Android SDK and Java 21; the debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Release
 
