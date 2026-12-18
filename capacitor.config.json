@@ -1,0 +1,8 @@
+{
+  "appId": "ru.codex.game100k1",
+  "appName": "100 к 1",
+  "webDir": "mobile/www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
