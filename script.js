@@ -169,6 +169,12 @@ function speakQuestion(text) {
 }
 
 function listenForAnswer(input, button, submitAnswer, isGameActive, isCurrentPrompt = isGameActive) {
+  const nativeRecognition = window.NativeSpeechRecognition;
+  if (nativeRecognition) {
+    listenWithNativeSpeechRecognition(nativeRecognition, input, button, submitAnswer, isGameActive, isCurrentPrompt);
+    return;
+  }
+
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) {
     return log('Голосовой ввод не поддерживается этим браузером. Используйте Chrome или введите ответ вручную.', 'error');
@@ -232,6 +238,49 @@ function listenForAnswer(input, button, submitAnswer, isGameActive, isCurrentPro
     button.textContent = '🎙 Ответить голосом';
     button.disabled = !isGameActive();
     log('Не удалось включить микрофон. Проверьте разрешения браузера.', 'error');
+  }
+}
+
+async function listenWithNativeSpeechRecognition(Recognition, input, button, submitAnswer, isGameActive, isCurrentPrompt) {
+  if (activeRecognition) stopVoiceRecognition();
+  const controller = { stop: () => Recognition.stop().catch(() => {}) };
+  activeRecognition = controller;
+  activeRecognitionInput = input;
+  button.disabled = true;
+  button.textContent = 'Слушаю…';
+
+  try {
+    let permission = await Recognition.checkPermissions();
+    if (permission.speechRecognition !== 'granted') permission = await Recognition.requestPermissions();
+    if (permission.speechRecognition !== 'granted') throw new Error('Доступ к микрофону не разрешен.');
+    const result = await Recognition.start({
+      language: 'ru-RU',
+      maxResults: 1,
+      prompt: 'Назовите ответ',
+      partialResults: false,
+      popup: true,
+    });
+    if (isCurrentPrompt()) {
+      const transcript = result.matches?.[0]?.trim();
+      if (transcript) {
+        input.value = transcript;
+        submitAnswer();
+      } else {
+        log('Не удалось распознать ответ. Попробуйте еще раз или введите его вручную.', 'error');
+      }
+    }
+  } catch (error) {
+    if (isCurrentPrompt() && isGameActive()) {
+      log(error.message || 'Не удалось распознать речь. Проверьте разрешение микрофона.', 'error');
+    }
+  } finally {
+    if (activeRecognition === controller) {
+      activeRecognition = null;
+      activeRecognitionInput = null;
+      button.textContent = '🎙 Ответить голосом';
+      button.disabled = !isGameActive();
+      if (pendingQuestionSpeech) speakQuestion(pendingQuestionSpeech);
+    }
   }
 }
 
@@ -660,25 +709,33 @@ els.bigGameInput.addEventListener('keydown', (e) => {
 async function loadQuestionBank() {
   els.startBtn.disabled = true;
   try {
-    const response = await fetch('./questions.json', { cache: 'no-store' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const questionData = await response.json();
+    const [response, extraResponse] = await Promise.all([
+      fetch('./questions.json', { cache: 'no-store' }),
+      fetch('./questions-extra.json', { cache: 'no-store' }),
+    ]);
+    if (!response.ok || !extraResponse.ok) throw new Error(`HTTP ${response.status}/${extraResponse.status}`);
+    const [questionData, extraData] = await Promise.all([response.json(), extraResponse.json()]);
     if (!Array.isArray(questionData.rounds) || questionData.rounds.length !== 4 || questionData.rounds.some((round) => !Array.isArray(round.questions) || round.questions.length < 5)) {
       throw new Error('В questions.json должны быть четыре набора минимум по пять вопросов.');
     }
-    if (!Array.isArray(questionData.bigGameQuestions) || questionData.bigGameQuestions.length < 5) {
+    if (!Array.isArray(extraData.rounds) || extraData.rounds.length !== 4 || extraData.rounds.some((round) => !Array.isArray(round.questions) || round.questions.length < 15)) {
+      throw new Error('В questions-extra.json должно быть по 15 новых вопросов для каждого раунда.');
+    }
+    if (!Array.isArray(questionData.bigGameQuestions) || questionData.bigGameQuestions.length < 5 || !Array.isArray(extraData.bigGameQuestions) || extraData.bigGameQuestions.length < 15) {
       throw new Error('В questions.json должно быть минимум пять вопросов большой игры.');
     }
-    roundPools = questionData.rounds;
-    bigGameQuestionBank = questionData.bigGameQuestions;
+    roundPools = questionData.rounds.map((round, index) => ({
+      ...round,
+      questions: [...round.questions, ...extraData.rounds[index].questions],
+    }));
+    bigGameQuestionBank = [...questionData.bigGameQuestions, ...extraData.bigGameQuestions];
     configureAnswerAliases(questionData.answerAliases);
     resetGame();
   } catch (error) {
-    els.question.textContent = 'Не удалось загрузить questions.json. Запустите игру через start-game.bat.';
+    els.question.textContent = 'Не удалось загрузить файлы вопросов. Запустите игру через start-game.bat.';
     els.startBtn.disabled = true;
     log(`Ошибка загрузки банка вопросов: ${error.message}`, 'error');
   }
 }
 
 loadQuestionBank();
-
