@@ -306,10 +306,47 @@ function pointsForAnswer(index) {
   return reverseScale[index] || base;
 }
 
+const byId = id => document.getElementById(id);
+const names = { A: 'Команда А', B: 'Команда Б' };
+document.querySelectorAll('[data-name]').forEach(field => {
+  const team = field.dataset.name;
+  field.value = names[team];
+  field.onfocus = () => field.select();
+  field.onchange = () => {
+    names[team] = field.value.trim() || names[team];
+    document.querySelectorAll(`[data-name="${team}"]`).forEach(input => input.value = names[team]);
+    renderStatus();
+  };
+  field.onkeydown = event => { if (event.key === 'Enter') field.blur(); };
+});
+byId('settings-btn').onclick = () => byId('settings').showModal();
+document.querySelectorAll('.close').forEach(button => button.onclick = () => button.closest('dialog').close());
+byId('sound').textContent = '♫';
+byId('sound').onclick = () => {
+  musicEls.audio.muted = !musicEls.audio.muted;
+  byId('sound').textContent = musicEls.audio.muted ? '×' : '♫';
+  byId('sound').ariaLabel = musicEls.audio.muted ? 'Включить звук' : 'Выключить звук';
+  if (musicEls.audio.muted) cancelQuestionSpeech();
+};
+function changeTrack(source) {
+  if (musicEls.audio.src.startsWith('blob:')) URL.revokeObjectURL(musicEls.audio.src);
+  musicEls.audio.src = source;
+  updateGameMusic();
+}
+byId('track').onchange = event => {
+  const file = event.target.files[0];
+  if (file) changeTrack(URL.createObjectURL(file));
+};
+byId('default-track').onclick = () => {
+  byId('track').value = '';
+  changeTrack('assets/bgm/SunsetWalk.ogg');
+};
+
 function renderBoard() {
   const round = currentRound();
   const titlePrefix = isReverseRound() ? 'Игра наоборот: ' : '';
-  els.question.textContent = `${titlePrefix}${round.question}`;
+  if (state.started) els.question.textContent = `${titlePrefix}${round.question}`;
+  const previous = [...els.answersList.querySelectorAll('.answer-card')];
   els.answersList.innerHTML = '';
   round.answers.forEach(([text], index) => {
     const revealed = state.revealedIndices.has(index);
@@ -318,7 +355,11 @@ function renderBoard() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `answer-card ${revealed ? 'revealed' : 'hidden'}`;
-    button.innerHTML = `<span class="slot">${index + 1}</span><span class="text">${revealed ? text : '████████'}</span><span class="points">${revealed ? pts : '—'}</span>`;
+    button.innerHTML = `<span class="slot">${index + 1}</span><span class="text"><i></i></span><span class="points">${revealed ? pts : ''}</span>`;
+    if (revealed) {
+      button.querySelector('.text').textContent = text;
+      if (!previous[index]?.classList.contains('revealed')) button.classList.add('flip');
+    }
     button.disabled = !state.started || state.bigGame.active || (revealed && !isReverseRound()) || (isReverseRound() && state.reverseAnswered.A && state.reverseAnswered.B);
     button.setAttribute('aria-label', revealed ? `Ответ ${index + 1}: ${text}, ${pts} очков` : `Открыть поле ${index + 1}`);
     button.addEventListener('click', () => revealGameAnswer(index));
@@ -326,9 +367,14 @@ function renderBoard() {
     els.answersList.append(item);
   });
   els.hostAnswersList.innerHTML = '';
+  if (!state.started) return;
   round.answers.forEach(([text], index) => {
     const item = document.createElement('li');
-    item.textContent = `${index + 1}. ${text} — ${pointsForAnswer(index)} очков`;
+    const choice = document.createElement('button');
+    choice.textContent = `${index + 1}. ${text} — ${pointsForAnswer(index)} очков`;
+    choice.disabled = els.answersList.children[index].firstChild.disabled;
+    choice.onclick = () => revealGameAnswer(index);
+    item.append(choice);
     els.hostAnswersList.append(item);
   });
 }
@@ -337,7 +383,12 @@ function renderStatus() {
   els.roundNumber.textContent = String(state.roundIndex + 1);
   els.multiplier.textContent = isReverseRound() ? 'наоборот' : `×${currentRound().multiplier}`;
   els.strikeCount.textContent = String(state.strikeCount);
-  els.activeTeam.textContent = `Команда ${state.activeTeam}`;
+  els.activeTeam.textContent = names[state.activeTeam];
+  for (const team of ['A','B']) {
+    const card = byId(`team-${team}`);
+    card.classList.toggle('active', team === state.activeTeam);
+    card.querySelectorAll('.crosses i').forEach((cross,index) => cross.classList.toggle('lit', team === state.controllingTeam && index < state.strikeCount));
+  }
   els.teamARound.textContent = String(state.roundScores.A);
   els.teamBRound.textContent = String(state.roundScores.B);
   els.teamATotal.textContent = String(state.totals.A);
@@ -347,7 +398,8 @@ function renderStatus() {
 function revealAllAnswers() { currentRound().answers.forEach((_, i) => state.revealedIndices.add(i)); renderBoard(); }
 
 function updateButtons() {
-  const playing = state.started && !state.inSteal && !state.bigGame.active;
+  const playing = state.started && !state.inSteal && !state.bigGame.active && state.revealedIndices.size < currentRound().answers.length;
+  els.answerInput.disabled = !playing && !state.inSteal;
   const canSteal = state.started && state.inSteal;
   const allRevealed = state.revealedIndices.size === currentRound().answers.length;
   const hasNextRound = state.roundIndex < rounds.length - 1;
@@ -382,8 +434,8 @@ function finishMainGame() {
   const winner = A >= B ? 'A' : 'B';
   log(`Основная игра завершена. В большую игру выходит Команда ${winner}.`, 'success');
   state.bigGame.team = winner;
-  els.bigGameWrap.hidden = false;
-  els.bigGameTeam.textContent = `Играет Команда ${winner}. Нужно набрать 200 очков.`;
+  openFinal();
+  els.bigGameTeam.textContent = `Играет ${names[winner]}. Нужно набрать 200 очков.`;
   els.bigGameStartBtn.disabled = false;
   els.bigGameMicBtn.disabled = true;
   els.bigGameSubmitBtn.disabled = true;
@@ -679,7 +731,10 @@ function resetGame() {
   els.question.textContent = 'Вопрос появится после старта игры';
   els.answersList.innerHTML = ''; els.hostAnswersList.innerHTML = ''; els.logList.innerHTML = '';
   els.hostBoardDetails.open = false;
-  els.bigGameWrap.hidden = true; els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
+  renderBoard();
+  byId('final').disabled = false;
+  els.answerInput.value = '';
+  els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
   els.bigGameInput.value = ''; els.bigGameScore.textContent = '0';
   els.bigGameInput.disabled = false; els.bigGameTime.textContent = '35'; els.bigGameFeedback.textContent = '';
   els.bigGamePlayer1Score.textContent = '0'; els.bigGamePlayer2Score.textContent = '0';
@@ -696,6 +751,31 @@ els.passBtn.addEventListener('click', passControl);
 els.stealBtn.addEventListener('click', resolveSteal);
 els.nextRoundBtn.addEventListener('click', nextRound);
 els.resetBtn.addEventListener('click', resetGame);
+function openFinal() {
+  els.bigGameWrap.hidden = false;
+  els.bigGameTeam.textContent = 'Два игрока · 5 вопросов · 200 очков';
+  els.bigGameStartBtn.disabled = false;
+  els.bigGameMicBtn.disabled = els.bigGameSubmitBtn.disabled = els.bigGameInput.disabled = true;
+  els.bigGameWrap.showModal();
+}
+byId('final').onclick = openFinal;
+byId('stop').onclick = resetGame;
+els.bigGameWrap.onclose = () => {
+  clearInterval(state.bigGame.timerId);
+  state.bigGame.active = false;
+  pendingQuestionSpeech = null;
+  cancelQuestionSpeech();
+  stopVoiceRecognition();
+  gameMusicActive = state.started;
+  updateGameMusic();
+  els.bigGameSecondStartBtn.hidden = true;
+  els.bigGameSpeakBtn.disabled = true;
+  els.bigGameInput.value = els.bigGameFeedback.textContent = '';
+  els.bigGameQuestion.textContent = 'Нажмите «Начать большую игру»';
+  els.bigGameTime.textContent = '35';
+  els.bigGameScore.textContent = els.bigGamePlayer1Score.textContent = els.bigGamePlayer2Score.textContent = '0';
+  updateButtons();
+};
 els.bigGameStartBtn.addEventListener('click', startBigGame);
 els.bigGameSecondStartBtn.addEventListener('click', startSecondBigGameParticipant);
 els.bigGameSubmitBtn.addEventListener('click', submitBigGameAnswer);

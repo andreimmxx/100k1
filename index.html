@@ -1,119 +1,96 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>100 к 1 — игра как на ТВ</title>
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body>
-    <main class="app">
-      <header class="topbar">
-        <h1>100 к 1</h1>
-        <p class="subtitle">Игра по правилам телеверсии</p>
-      </header>
-
-      <section class="music-panel" aria-label="Фоновая музыка">
-        <audio id="game-music" src="assets/bgm/SunsetWalk.ogg" loop preload="auto"></audio>
-        <label class="music-toggle"><input id="music-enabled" type="checkbox" checked />
-          <span>♫ Музыка</span>
-        </label>
-        <label class="music-volume-label" for="music-volume">Громкость</label>
-        <input id="music-volume" type="range" min="0" max="35" value="12" aria-label="Громкость музыки" />
-        <output id="music-volume-value" for="music-volume">12%</output>
-        <span class="music-credit">Sunset Walk · KiluaBoy · CC0</span>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>100 к 1</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="waves" aria-hidden="true"></canvas>
+  <main>
+    <header>
+      <h1>100 <small>к</small> 1</h1>
+      <nav><button id="sound" aria-label="Выключить звук" data-icon="volume"></button><button id="settings-btn" data-icon="gear">Настройки</button></nav>
+    </header>
+    <section class="scoreboard" aria-live="polite">
+      <article class="team" id="team-A">
+        <label><input data-name="A" maxlength="20" aria-label="Название первой команды"><i data-icon="edit"></i></label>
+        <strong id="team-a-total">0</strong>
+        <footer>Раунд: <b id="team-a-round">0</b><span class="crosses"><i></i><i></i><i></i></span></footer>
+      </article>
+      <section class="status">
+        <div data-icon="flag">Этап<strong><span id="round-number"></span> / <span id="round-total"></span></strong></div>
+        <div data-icon="coin">Цена ответа<strong id="round-multiplier"></strong></div>
+        <div data-icon="miss">Промахи<strong><span id="strike-count"></span> / 3</strong></div>
+        <div data-icon="users">Ход<strong id="active-team"></strong></div>
       </section>
-
-      <section class="scoreboard">
-        <article class="team team-a" aria-live="polite">
-          <h2>Команда А</h2>
-          <p class="round-points">Раунд: <strong id="team-a-round">0</strong></p>
-          <p class="total-points">Итого: <strong id="team-a-total">0</strong></p>
-        </article>
-
-        <article class="center-status" aria-live="polite">
-          <p>Этап: <strong id="round-number">1</strong> / <span id="round-total">4</span></p>
-          <p>Цена ответа: <strong id="round-multiplier">×1</strong></p>
-          <p>Промахи: <strong id="strike-count">0</strong> / 3</p>
-          <p>Ход: <strong id="active-team">Команда А</strong></p>
-        </article>
-
-        <article class="team team-b" aria-live="polite">
-          <h2>Команда Б</h2>
-          <p class="round-points">Раунд: <strong id="team-b-round">0</strong></p>
-          <p class="total-points">Итого: <strong id="team-b-total">0</strong></p>
-        </article>
-      </section>
-
-      <section class="board" aria-live="polite">
-        <h2 id="question-text">Вопрос появится после старта игры</h2>
-        <ol id="answers-list"></ol>
-        <details id="host-board-details" class="host-board">
-          <summary>Табло ведущего: ответы и очки</summary>
-          <p>Ведущий видит правильные ответы и очки. Нажмите нужное закрытое поле на игровом табло, чтобы открыть и засчитать ответ.</p>
-          <ol id="host-answers-list"></ol>
-        </details>
-      </section>
-
-      <section class="controls">
-        <div class="input-group">
-          <label for="answer-input">Ответ команды:</label>
-          <input id="answer-input" type="text" autocomplete="off" placeholder="Введите ответ" />
-        </div>
-        <div class="buttons">
-          <button id="start-btn">Старт игры</button>
-          <button id="submit-btn" disabled>Засчитать ответ</button>
-          <button id="strike-btn" disabled>Промах</button>
-          <button id="pass-btn" disabled>Переигровка (пас)</button>
-          <button id="steal-btn" disabled>Ответ на перехват</button>
-          <button id="next-round-btn" disabled>Следующий этап</button>
-          <button id="reset-btn">Новая игра</button>
-        </div>
-      </section>
-
-      <section class="big-game" id="big-game" hidden>
-        <h2>Большая игра</h2>
-        <p id="big-game-team"></p>
-        <div class="game-status" aria-live="polite">
-          <p>Время участника: <strong id="big-game-time">35</strong> сек.</p>
-          <p>Участник 1: <strong id="big-game-player1-score">0</strong></p>
-          <p>Участник 2: <strong id="big-game-player2-score">0</strong></p>
-          <p>Общий счёт: <strong id="big-game-score">0</strong> / 200</p>
-        </div>
-        <p id="big-game-question">Нажмите «Начать большую игру»</p>
-        <p id="big-game-feedback" class="answer-feedback" aria-live="polite"></p>
-        <button id="big-game-speak-btn" class="speak-btn" type="button" disabled>🔊 Повторить вопрос</button>
-        <div class="input-group">
-          <label for="big-game-input">Ответ:</label>
-          <input id="big-game-input" type="text" autocomplete="off" placeholder="Введите ответ" />
-        </div>
-        <div class="buttons">
-          <button id="big-game-start-btn">Начать большую игру</button>
-          <button id="big-game-player2-start-btn" hidden disabled>Начать участнику 2 (40 секунд)</button>
-          <button id="big-game-mic-btn" class="mic-btn" type="button" aria-label="Ответить голосом в большой игре">🎙 Ответить голосом</button>
-          <button id="big-game-submit-btn" disabled>Ответить</button>
-        </div>
-      </section>
-
-      <section class="rules">
-        <h2>Правила (как в ТВ-версии)</h2>
-        <ul>
-          <li>Этапы: обычный, двойной, тройной и «Игра наоборот».</li>
-          <li>В «Игре наоборот» каждая команда дает один ответ; менее популярный ответ приносит больше очков.</li>
-          <li>После 3 промахов право ответа переходит сопернику (перехват).</li>
-          <li>После основных этапов команда-победитель играет «Большую игру»: два участника отвечают на 5 вопросов. Первому дается 35 секунд, второму — 40 секунд после нажатия кнопки. Повторы ответа первого участника не засчитываются.</li>
-          <li>Ведущий может открыть ответы в «Табло ведущего»; выбранный ответ открывается на игровом табло и приносит очки команде, чей ход.</li>
-          <li>Очки в наборах ответов основаны на условном опросе 100 человек; сумма процентов по вопросу равна 100.</li>
-          <li>В начале новой игры вопросы раундов и пять вопросов большой игры выбираются случайно. Повторов в одной большой игре нет.</li>
-        </ul>
-      </section>
-
-      <section class="log" aria-live="polite">
-        <h2>Игровой журнал</h2>
-        <ul id="log-list"></ul>
-      </section>
-    </main>
-
-    <script src="script.js"></script>
-  </body>
+      <article class="team" id="team-B">
+        <label><input data-name="B" maxlength="20" aria-label="Название второй команды"><i data-icon="edit"></i></label>
+        <strong id="team-b-total">0</strong>
+        <footer>Раунд: <b id="team-b-round">0</b><span class="crosses"><i></i><i></i><i></i></span></footer>
+      </article>
+    </section>
+    <section class="board" aria-live="polite">
+      <h2 id="question-text"></h2>
+      <ol id="answers-list"></ol>
+      <details id="host-board-details"><summary data-icon="eye">Табло ведущего</summary><ol id="host-answers-list"></ol></details>
+    </section>
+    <section class="controls">
+      <div class="primary">
+        <button id="start-btn" class="gold" data-icon="play">Старт игры</button>
+        <input id="answer-input" placeholder="Введите ответ команды…" aria-label="Ответ команды" autocomplete="off">
+        <button id="submit-btn" data-icon="check">Засчитать ответ</button>
+        <button id="strike-btn" class="red" data-icon="x">Промах</button>
+      </div>
+      <div class="secondary">
+        <button id="pass-btn" data-icon="repeat">Переигровка</button>
+        <button id="steal-btn" data-icon="bolt">Ответ на перехват</button>
+        <button id="next-round-btn" data-icon="next">Следующий раунд</button>
+        <button id="stop" data-icon="stop">Стоп игра</button>
+        <button id="reset-btn" data-icon="reset">Новая игра</button>
+        <button id="final" class="gold" data-icon="cup" disabled>Большая игра</button>
+      </div>
+    </section>
+    <output id="notice" hidden></output>
+  </main>
+  <dialog id="settings">
+    <button class="close" data-icon="x">Закрыть</button><h2>Настройки</h2>
+    <label>Первая команда<input data-name="A" maxlength="20"></label>
+    <label>Вторая команда<input data-name="B" maxlength="20"></label>
+    <audio id="game-music" src="assets/bgm/SunsetWalk.ogg" loop></audio>
+    <label><input id="music-enabled" type="checkbox" checked> Фоновая музыка</label>
+    <label>Громкость музыки <output id="music-volume-value"></output><input id="music-volume" type="range" min="0" max="100" value="12"></label>
+    <label>Своя музыка<input id="track" type="file" accept="audio/*"></label>
+    <button id="default-track">Вернуть Sunset Walk · KiluaBoy</button>
+    <details><summary>Правила и журнал игры</summary>
+      <p>Этапы: обычный, двойной, тройной и игра наоборот. После трёх промахов соперник может забрать очки раунда одним ответом. Переигровка передаёт ход.</p>
+      <p>В игре наоборот каждая команда отвечает один раз. Чем реже ответ, тем больше очков. В финале два игрока набирают вместе 200 очков за пять вопросов без повторов.</p>
+      <ul id="log-list"></ul>
+    </details>
+  </dialog>
+  <dialog id="duel">
+    <button class="close" data-icon="x">Закрыть</button><h2>Кто быстрее?</h2>
+    <h3 id="duel-question"></h3>
+    <div class="buzzers"><button id="buzz-A"></button><div data-icon="bolt"></div><button id="buzz-B"></button></div>
+    <p id="duel-status" aria-live="polite"></p>
+    <div class="row"><input id="duel-input" placeholder="Введите ответ" aria-label="Ответ в розыгрыше" autocomplete="off"><button id="duel-submit" class="gold">Засчитать ответ</button><button class="red" id="duel-miss">Промах</button></div>
+    <details><summary data-icon="eye">Табло ведущего</summary><ol id="duel-list"></ol></details>
+  </dialog>
+  <dialog id="big-game">
+    <button class="close" data-icon="stop">Стоп игра</button><h2>Большая игра</h2>
+    <p id="big-game-team"></p>
+    <div class="row"><strong><span id="big-game-time"></span> сек.</strong><div id="times"><button>20</button><button>25</button><button>35</button><button>40</button></div><strong>Счёт: <span id="big-game-score"></span> / 200</strong></div>
+    <section class="players">
+      <article>Игрок 1 · <b id="big-game-player1-score"></b><ol id="player1"></ol></article>
+      <article id="second">Игрок 2 · <b id="big-game-player2-score"></b><ol id="player2"></ol></article>
+    </section>
+    <button id="mask">Скрыть ответы первого игрока</button>
+    <h3 id="big-game-question"></h3><p id="big-game-feedback" aria-live="polite"></p>
+    <div class="row"><button id="big-game-start-btn" class="gold">Начать большую игру</button><button id="big-game-player2-start-btn" class="gold">Старт второго игрока</button><button id="big-game-speak-btn" data-icon="volume">Повторить вопрос</button></div>
+    <div class="row"><input id="big-game-input" placeholder="Введите ответ" aria-label="Ответ в финале" autocomplete="off"><button id="big-game-mic-btn">Ответить голосом</button><button id="big-game-submit-btn" class="gold">Ответить</button></div>
+    <details><summary data-icon="eye">Табло ведущего</summary><ol id="final-list"></ol></details>
+  </dialog>
+  <script src="script.js"></script>
+</body>
 </html>
